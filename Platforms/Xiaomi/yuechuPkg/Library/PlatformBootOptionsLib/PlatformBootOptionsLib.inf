@@ -1,0 +1,27 @@
+## @file
+# Platform boot options for the Xiaomi Civi 3 (yuechu).
+#
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = PlatformBootOptionsLib
+  FILE_GUID                      = 721CF986-900F-40C7-B426-7A09ABCBAD44
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = PlatformBootOptionsLib
+
+[Sources]
+  PlatformBootOptionsLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  ShellPkg/ShellPkg.dec
+  SiliciumPkg/SiliciumPkg.dec
+
+[Guids]
+  gUefiShellFileGuid
+
+[LibraryClasses]
+  MemoryAllocationLib

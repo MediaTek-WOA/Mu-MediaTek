@@ -1,0 +1,62 @@
+# SimpleFbDxe.inf: Implements Simple Frame Buffer in UEFI.
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = SimpleFbDxe
+  FILE_GUID                      = 2EDB3B1D-9902-47FC-954B-12177C612B02
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = SimpleFbDxeInitialize
+
+[Sources.common]
+  SimpleFbDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  ArmPkg/ArmPkg.dec
+  MT6895Pkg/MT6895Pkg.dec
+  yuechuPkg/yuechu.dec
+
+[LibraryClasses]
+  BaseLib
+  ReportStatusCodeLib
+  UefiLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+  BaseMemoryLib
+  DebugLib
+  IoLib
+  PcdLib
+  TimerLib
+  FrameBufferBltLib
+  CacheMaintenanceLib
+
+[Protocols]
+  gEfiGraphicsOutputProtocolGuid ## PRODUCES
+  gEfiCpuArchProtocolGuid
+
+[FixedPcd]
+  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferAddress
+  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferWidth
+  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferHeight
+  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferLayers
+  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferVisibleWidth
+  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferPixelFormat
+  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferOvl0Base
+  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferOvl0_2LBase
+  gYuechuTokenSpaceGuid.PcdDsiBase
+  gYuechuTokenSpaceGuid.PcdDispMutexBase
+  gYuechuTokenSpaceGuid.PcdDsiFrameIntervalUs
+
+[Guids]
+  gEfiMdeModulePkgTokenSpaceGuid
+
+[Pcd]
+  gEfiMdeModulePkgTokenSpaceGuid.PcdVideoHorizontalResolution
+  gEfiMdeModulePkgTokenSpaceGuid.PcdVideoVerticalResolution
+
+[Depex]
+  gEfiCpuArchProtocolGuid
+

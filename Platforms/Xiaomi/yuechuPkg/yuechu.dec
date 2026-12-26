@@ -1,0 +1,39 @@
+##
+# yuechuPkg - Xiaomi Civi 3 (yuechu, MediaTek MT6895)
+#
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  DEC_SPECIFICATION              = 0x00010005
+  PACKAGE_NAME                   = YuechuPkg
+  PACKAGE_GUID                   = 9DE8DF6E-14C9-49CC-932F-93466F11D668
+  PACKAGE_VERSION                = 0.1
+
+[Includes]
+  Include
+
+[Guids]
+  gYuechuTokenSpaceGuid = { 0xa5de6226, 0x5295, 0x41e3, { 0xb5, 0x05, 0x2b, 0xbc, 0xe0, 0x96, 0x8a, 0x91 } }
+
+[PcdsFixedAtBuild]
+  #
+  # DSI0 controller (dsi@14017000) that drives the command-mode OLED, and the
+  # display mutex that gates the OVL -> RDMA -> DSI path (disp_mutex@14001000).
+  #
+  gYuechuTokenSpaceGuid.PcdDsiBase|0x14017000|UINT32|0x00010001
+  gYuechuTokenSpaceGuid.PcdDispMutexBase|0x14001000|UINT32|0x00010005
+
+  #
+  # ramoops console zone (pstore ramoops: console_size=0x40000 right after the
+  # 0x8f000 dump zone at mem_address=0x48090000). The debug stream is mirrored
+  # here so it survives a warm reset and shows up as
+  # /sys/fs/pstore/console-ramoops-0 in Android.
+  #
+  gYuechuTokenSpaceGuid.PcdRamoopsConsoleAddress|0x4811F000|UINT32|0x00010002
+  gYuechuTokenSpaceGuid.PcdRamoopsConsoleSize|0x40000|UINT32|0x00010003
+
+  #
+  # Period of the GOP frame trigger (command mode has no continuous scanout).
+  #
+  gYuechuTokenSpaceGuid.PcdDsiFrameIntervalUs|33000|UINT32|0x00010004
