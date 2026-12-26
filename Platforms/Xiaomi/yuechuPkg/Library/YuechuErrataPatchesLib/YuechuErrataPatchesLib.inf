@@ -1,0 +1,23 @@
+## @file
+# Yuechu platform errata hooks: winload transfer marker.
+#
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = YuechuErrataPatchesLib
+  FILE_GUID                      = 6993095B-2AA7-491D-B606-B307EA736F61
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = ErrataPatchesLib
+
+[Sources]
+  YuechuErrataPatchesLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  SiliciumPkg/SiliciumPkg.dec
+
+[LibraryClasses]
+  DebugLib

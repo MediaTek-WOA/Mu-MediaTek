@@ -168,6 +168,47 @@ IsWinloadMemory (
   return FALSE;
 }
 
+STATIC
+EFI_PHYSICAL_ADDRESS
+FindShellCodeCave (
+  IN UINTN Size,
+  IN EFI_PHYSICAL_ADDRESS Exclude,
+  IN UINTN ExcludeSize)
+{
+  EFI_PHYSICAL_ADDRESS Addr;
+  UINTN                Index;
+
+  if (mWinloadEnd <= mWinloadBase || Size == 0 || (mWinloadEnd - mWinloadBase) < Size) {
+    return 0;
+  }
+
+  // Prefer padding at the end of .text, and keep the cave 8-byte aligned
+  // because the shellcode contains a 64-bit target literal.
+  Addr = (mWinloadEnd - Size) & ~(EFI_PHYSICAL_ADDRESS)0x7;
+
+  while (Addr >= mWinloadBase) {
+    BOOLEAN Overlaps = (Addr < Exclude + ExcludeSize) && (Exclude < Addr + Size);
+    if (!Overlaps) {
+      for (Index = 0; Index < Size; Index++) {
+        if (*(UINT8 *)(UINTN)(Addr + Index) != 0) {
+          break;
+        }
+      }
+
+      if (Index == Size) {
+        return Addr;
+      }
+    }
+
+    if (Addr < mWinloadBase + 8) {
+      break;
+    }
+    Addr -= 8;
+  }
+
+  return 0;
+}
+
 VOID
 PatchWinloadTransferToKernel (
   IN UINT8 *ShellCode,
@@ -178,11 +219,13 @@ PatchWinloadTransferToKernel (
     return;
   }
 
-  // Go thru each Codebase Semester
-  for (UINT8 i = 0; i < ARRAY_SIZE (CodebaseSemester); i++) {
+  // Go thru each Codebase Semester, newest first.  The first entry (Legacy)
+  // matches an unrelated branch in newer winload builds and must not win.
+  for (UINTN Index = 0; Index < ARRAY_SIZE (CodebaseSemester); Index++) {
+    UINT8 i = (UINT8)(ARRAY_SIZE (CodebaseSemester) - 1 - Index);
+
     // Set TransferToKernel Function Locations
-    EFI_PHYSICAL_ADDRESS TransferToKernelAddr    = mWinloadBase + CodebaseSemester[i].TransferToKernelOffset;
-    EFI_PHYSICAL_ADDRESS NewTransferToKernelAddr = TransferToKernelAddr - ShellCodeSize;
+    EFI_PHYSICAL_ADDRESS TransferToKernelAddr = mWinloadBase + CodebaseSemester[i].TransferToKernelOffset;
 
     // Parse TransferToKernel Function
     for (EFI_PHYSICAL_ADDRESS Current = TransferToKernelAddr; Current < TransferToKernelAddr + (mWinloadEnd - TransferToKernelAddr); Current += ARM64_INSTRUCTION_LENGTH) {
@@ -199,20 +242,31 @@ PatchWinloadTransferToKernel (
       // Show Detected Codebase Semester
       DEBUG ((EFI_D_WARN, "[WINLOAD] Detected Codebase Semester = %a\n", CodebaseSemester[i].Name));
 
-      // Inject Shell Code
-      CopyMem ((VOID *)NewTransferToKernelAddr, (CONST VOID *)ShellCode, ShellCodeSize);
+      // Find an executable zero-filled cave.  Legacy places TransferToKernel
+      // at the very start of .text, so injecting immediately before it writes
+      // into the PE headers and the branch will fault.
+      EFI_PHYSICAL_ADDRESS Cave = FindShellCodeCave (ShellCodeSize, Current, ARM64_INSTRUCTION_LENGTH);
+      if (Cave == 0) {
+        DEBUG ((EFI_D_ERROR, "[WINLOAD] Failed to Find Shell Code Cave!\n"));
+        return;
+      }
+
+      // Inject Shell Code and patch its target literal.  The shellcode ends
+      // with an 8-byte absolute branch target.
+      CopyMem ((VOID *)(UINTN)Cave, (CONST VOID *)ShellCode, ShellCodeSize);
+      *(UINT64 *)(UINTN)(Cave + ShellCodeSize - sizeof (UINT64)) = (UINT64)TransferToKernelAddr;
 
       // Patch Jump Instruction
-      ARM64_INSTRUCTION (Current) = ARM64_BRANCH_LOCATION_INSTRUCTION (Current, NewTransferToKernelAddr);
+      ARM64_INSTRUCTION (Current) = ARM64_BRANCH_LOCATION_INSTRUCTION (Current, Cave);
 
       // Flush Cache
-      WriteBackInvalidateDataCacheRange ((VOID *)NewTransferToKernelAddr, ShellCodeSize);
-      InvalidateInstructionCacheRange   ((VOID *)NewTransferToKernelAddr, ShellCodeSize);
+      WriteBackInvalidateDataCacheRange ((VOID *)(UINTN)Cave, ShellCodeSize);
+      InvalidateInstructionCacheRange   ((VOID *)(UINTN)Cave, ShellCodeSize);
       WriteBackInvalidateDataCacheRange ((VOID *)Current, ARM64_INSTRUCTION_LENGTH);
       InvalidateInstructionCacheRange   ((VOID *)Current, ARM64_INSTRUCTION_LENGTH);
 
       // Show Progress
-      DEBUG ((EFI_D_WARN, "[WINLOAD] Injected Shell Code at 0x%p\n",        NewTransferToKernelAddr));
+      DEBUG ((EFI_D_WARN, "[WINLOAD] Shell Code Cave at 0x%p\n",            Cave));
       DEBUG ((EFI_D_WARN, "[WINLOAD] Patched Branch Instruction at 0x%p\n", Current));
       return;
     }
