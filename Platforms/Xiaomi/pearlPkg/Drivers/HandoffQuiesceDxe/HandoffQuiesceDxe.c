@@ -76,61 +76,6 @@ QuiesceGic (
   MmioWrite32 (Gicr + GICR_ICPENDR, 0xFFFFFFFF);
   MmioWrite32 (Gicr + GICR_ICACTIVER, 0xFFFFFFFF);
 }
-/**
-  Drop a marker file on every FAT volume.  A framebuffer line can be left over
-  from a previous boot, a file cannot.
-**/
-STATIC
-VOID
-WriteEbsMarker (
-  VOID
-  )
-{
-  EFI_STATUS                       Status;
-  EFI_HANDLE                       *Handles;
-  UINTN                            Count;
-  UINTN                            Index;
-  EFI_SIMPLE_FILE_SYSTEM_PROTOCOL  *Fs;
-  EFI_FILE_PROTOCOL                *Root;
-  EFI_FILE_PROTOCOL                *File;
-  UINT8                            Text[] = "EBS reached\r\n";
-  UINTN                            Size;
-
-  Status = gBS->LocateHandleBuffer (ByProtocol, &gEfiSimpleFileSystemProtocolGuid, NULL, &Count, &Handles);
-  if (EFI_ERROR (Status)) {
-    return;
-  }
-
-  for (Index = 0; Index < Count; Index++) {
-    Status = gBS->HandleProtocol (Handles[Index], &gEfiSimpleFileSystemProtocolGuid, (VOID **)&Fs);
-    if (EFI_ERROR (Status)) {
-      continue;
-    }
-
-    Status = Fs->OpenVolume (Fs, &Root);
-    if (EFI_ERROR (Status)) {
-      continue;
-    }
-
-    Status = Root->Open (
-                     Root,
-                     &File,
-                     L"\\EBS.TXT",
-                     EFI_FILE_MODE_CREATE | EFI_FILE_MODE_WRITE | EFI_FILE_MODE_READ,
-                     0
-                     );
-    if (!EFI_ERROR (Status)) {
-      Size = sizeof (Text) - 1;
-      File->Write (File, &Size, Text);
-      File->Close (File);
-    }
-
-    Root->Close (Root);
-  }
-
-  FreePool (Handles);
-}
-
 STATIC
 VOID
 EFIAPI
@@ -139,8 +84,17 @@ QuiesceOnBeforeExitBootServices (
   IN VOID       *Context
   )
 {
-  DEBUG ((DEBUG_ERROR, "QUIESCE: EBS event fired, masking GIC and timers\n"));
-  WriteEbsMarker ();
+  DEBUG ((
+    DEBUG_ERROR,
+    "QUIESCE: EBS event fired, MPIDR=0x%lx CNTFRQ=%lu CNTPCT=%lu; masking GIC and timers\n",
+    ArmReadMpidr (),
+    (UINT64)ArmReadCntFrq (),
+    ArmReadCntPct ()
+    ));
+  if (ArmReadCntFrq () == 0) {
+    ArmWriteCntFrq (13000000);
+    DEBUG ((DEBUG_ERROR, "QUIESCE: CNTFRQ was zero; set to 13000000 Hz\n"));
+  }
 
   ArmWriteCntpCtl (ARM_ARCH_TIMER_IMASK);
   ArmWriteCntpCval (0x7FFFFFFFFFFFFFFFULL);

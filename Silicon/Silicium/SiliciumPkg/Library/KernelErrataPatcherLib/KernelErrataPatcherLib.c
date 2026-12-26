@@ -153,7 +153,9 @@ KepExitBootServicesHook (
 
 exit:
   // Call Original EBS
-  return gBS->ExitBootServices (ImageHandle, MapKey);
+  Status = gBS->ExitBootServices (ImageHandle, MapKey);
+  DEBUG ((DEBUG_ERROR, "KEP: EBS returned %r\n", Status));
+  return Status;
 }
 
 VOID

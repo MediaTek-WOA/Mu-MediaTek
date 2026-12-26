@@ -598,22 +598,33 @@ PearlRegisterEspBootOption (
   CHAR16                        *Text;
   BOOLEAN                       IsLinux;
 
-  //
-  // Prefer the Debian EFI-stub kernel when it is present: it exercises the
-  // same UEFI -> ExitBootServices path as Windows but boots Linux (device
-  // tree, no ACPI), which isolates a firmware handoff problem from a
-  // Windows/ACPI specific one.
-  //
   IsLinux = FALSE;
-  Path = PearlFindEspFile (L"\\DEBLINUX.BIN", NULL);
+  //
+  // An installed Windows boots through its own Boot Manager first.  Install
+  // media uses the removable-media path instead; keep the Debian EFI-stub
+  // payloads as lower-priority diagnostics.
+  //
+  Path = PearlFindEspFile (L"\\EFI\\Microsoft\\Boot\\bootmgfw.efi", NULL);
+  if (Path == NULL) {
+    Path = PearlFindEspFile (L"\\EFI\\BOOT\\BOOTAA64.EFI", NULL);
+  }
+  if (Path == NULL) {
+    Path = PearlFindEspFile (L"\\loader.efi", NULL);
+  }
+  if (Path == NULL) {
+    Path = PearlFindEspFile (L"\\DEBLINUX.BIN", NULL);
+    if (Path != NULL) {
+      IsLinux = TRUE;
+    }
+  }
   if (Path == NULL) {
     Path = PearlFindEspFile (L"\\deb-vmlinuz", NULL);
-  }
-  if (Path != NULL) {
-    IsLinux = TRUE;
+    if (Path != NULL) {
+      IsLinux = TRUE;
+    }
   }
   if (Path == NULL) {
-    DEBUG ((DEBUG_WARN, "Pearl: no \\EFI\\Microsoft\\Boot\\bootmgfw.efi on any FAT volume\n"));
+    DEBUG ((DEBUG_WARN, "Pearl: no Windows Boot Manager or EFI payload on any FAT volume\n"));
     return;
   }
 

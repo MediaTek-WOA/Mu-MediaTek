@@ -36,3 +36,5 @@
   gMediaTekTokenSpaceGuid.PcdIppcBase|0|UINT32|0x0000a411
   gMediaTekTokenSpaceGuid.PcdXhciBase|0|UINT32|0x0000a412
   gMediaTekTokenSpaceGuid.PcdU2PhyBase|0|UINT32|0x0000a413
+  # USB clock gate controller (pericfg_ao) for the PERAO1 USB gates.
+  gMediaTekTokenSpaceGuid.PcdPericfgAoBase|0|UINT32|0x0000a414

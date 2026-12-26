@@ -32,6 +32,7 @@
   # DDR Memory
   #
   gArmTokenSpaceGuid.PcdSystemMemoryBase|0x40000000
+  gArmTokenSpaceGuid.PcdSystemMemorySize|0x300000000
 
   #
   # UEFI Stack
@@ -76,6 +77,7 @@
   gMediaTekTokenSpaceGuid.PcdIppcBase|0x11203e00
   gMediaTekTokenSpaceGuid.PcdXhciBase|0x11200000
   gMediaTekTokenSpaceGuid.PcdU2PhyBase|0x11e40000
+  gMediaTekTokenSpaceGuid.PcdPericfgAoBase|0x11036000
 
   #
   # UFS host controller (mainline mt6895.dtsi ufshci@112b0000).
@@ -103,7 +105,7 @@
   # Boot log: error-only for the interactive Boot Manager. Use 0x8000104F
   # when UFS/link-up diagnostics are needed.
   #
-  gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|0x80000046
+  gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|0x8000004F
 
 [LibraryClasses]
   #
@@ -125,6 +127,7 @@
   # Pearl keypad: volume-down on the MT6895 KPD, volume-up/power on MT6363.
   #
   KeypadDeviceLib|pearlPkg/Library/KeypadDeviceLib/KeypadDeviceLib.inf
+  ErrataPatchesLib|pearlPkg/Library/PearlErrataPatchesLib/PearlErrataPatchesLib.inf
 
   #
   # Add the UEFI Shell to the Boot Manager for UFS/FAT diagnostics.

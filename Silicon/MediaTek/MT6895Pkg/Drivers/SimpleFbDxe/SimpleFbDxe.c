@@ -96,6 +96,7 @@ STATIC EFI_GRAPHICS_OUTPUT_PROTOCOL mDisplay = {
 #define MTK_OVL_FORMAT_MASK 0x010F000U
 #define MTK_OVL_RGBA8888    (2U << 12)
 #define MTK_OVL_BYTE_SWAP   (1U << 24)
+#define MTK_OVL_AEN         (1U << 8)   /* per-pixel alpha enable */
 
 STATIC
 VOID
@@ -125,6 +126,10 @@ MtkAdoptOverlay(
     Con = MmioRead32 (OverlayBase + MTK_OVL_CON (Layer));
     Con = (Con & ~MTK_OVL_FORMAT_MASK) |
           MTK_OVL_RGBA8888 | MTK_OVL_BYTE_SWAP;
+    // Windows bootmgr leaves the reserved alpha byte at zero for many
+    // pixels.  With OVL per-pixel alpha enabled those pixels disappear.
+    Con = (Con & ~0xFFU) | 0xFFU;
+    Con &= ~MTK_OVL_AEN;
     MmioWrite32 (OverlayBase + MTK_OVL_CON (Layer), Con);
     MmioWrite32 (OverlayBase + MTK_OVL_PITCH (Layer), FrameBufferStride);
     MmioWrite32 (OverlayBase + MTK_OVL_ADDR (Layer), (UINT32)FrameBufferAddress);
@@ -203,7 +208,8 @@ DisplayBlt(
   // VideoToBuffer, where they refer to the caller's BltBuffer.
   if (!RETURN_ERROR(Status) &&
       BltOperation == EfiBltBufferToVideo &&
-      mDisplay.Mode->Info->PixelFormat == PixelRedGreenBlueReserved8BitPerColor) {
+      (mDisplay.Mode->Info->PixelFormat == PixelRedGreenBlueReserved8BitPerColor ||
+       mDisplay.Mode->Info->PixelFormat == PixelBlueGreenRedReserved8BitPerColor)) {
     FrameBuffer = (UINT32 *)(UINTN)mDisplay.Mode->FrameBufferBase;
     PixelsPerScanLine = mDisplay.Mode->Info->PixelsPerScanLine;
     for (Row = 0; Row < Height; Row++) {

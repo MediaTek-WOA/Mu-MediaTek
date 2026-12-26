@@ -57,6 +57,6 @@
 // number sits in Aff1.  Windows matches each GICC entry against MPIDR, so a
 // wrong layout here makes it fault before the first thread exists.
 //
-#define PEARL_MPIDR(i)  (0x10000 + (i) * 0x100)
+#define PEARL_MPIDR(i)  ((i) * 0x100)
 
 #endif // __PEARL_ACPITABLES_H__

@@ -145,6 +145,16 @@
 #define U2PHY_USBPHYACR6         0x018
 #define PA6_RG_U2_BC11_SW_EN     BIT23
 
+/*
+ * pericfg_ao PERAO1 gate register.  The USB gates use the no_setclr clock
+ * ops: 0 = enabled, 1 = disabled.  Android leaves usb_xhci/usb_sys/frmc
+ * gated off after the gadget/charger path, so host mode needs them cleared.
+ */
+#define PERICFG_AO_PERUSB_GATE   0x040
+#define PERAOP1_USB_FRMC         BIT8
+#define PERAOP1_USB_SYS          BIT10
+#define PERAOP1_USB_XHCI         BIT11
+
 /**
   Polled MTK I2C write: [slave][data...]
 **/
@@ -442,6 +452,31 @@ Mtk6375HostPowerOn (
 }
 
 /**
+  Open the PERAO1 USB clock gates needed by the host controller.
+**/
+STATIC
+VOID
+MtkUsbClockEnable (
+  VOID
+  )
+{
+  UINTN   Base;
+  UINT32  Value;
+
+  Base  = FixedPcdGet32 (PcdPericfgAoBase) + PERICFG_AO_PERUSB_GATE;
+  Value = MmioRead32 (Base);
+  Value &= ~(PERAOP1_USB_FRMC | PERAOP1_USB_SYS | PERAOP1_USB_XHCI);
+  MmioWrite32 (Base, Value);
+  MicroSecondDelay (100);
+
+  DEBUG ((
+    DEBUG_INFO,
+    "MtkUsbDxe: PERAO1 USB gates 0x%08x\n",
+    MmioRead32 (Base)
+    ));
+}
+
+/**
   Initialise the SSUSB IPPC block for host operation (xhci_mtk_host_enable).
 **/
 STATIC
@@ -557,6 +592,7 @@ MtkUsbDxeInitialize (
 
   DEBUG ((DEBUG_INFO, "MtkUsbDxe: initialising MT6895 USB host\n"));
 
+  MtkUsbClockEnable ();
   MtkIppcHostEnable ();
   MtkU2PhySetHostMode ();
   Mtk6375HostPowerOn ();

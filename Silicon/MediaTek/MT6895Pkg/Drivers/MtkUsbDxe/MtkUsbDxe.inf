@@ -36,6 +36,7 @@
   gMediaTekTokenSpaceGuid.PcdIppcBase
   gMediaTekTokenSpaceGuid.PcdXhciBase
   gMediaTekTokenSpaceGuid.PcdU2PhyBase
+  gMediaTekTokenSpaceGuid.PcdPericfgAoBase
 
 [Depex]
   TRUE
