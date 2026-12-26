@@ -1,13 +1,10 @@
 #include <Library/ArmLib.h>
 #include <Library/BaseMemoryLib.h>
 #include <Library/CacheMaintenanceLib.h>
-#include <Library/IoLib.h>
 #include <Library/MemoryMapHelperLib.h>
 #include <Library/PcdLib.h>
 #include <Library/SerialPortLib.h>
 #include <Library/TimerLib.h>
-
-#include <YuechuDsiFrame.h>
 
 #include "FrameBuffer.h"
 #include "Font.h"
@@ -295,11 +292,30 @@ PearlLogAppend (
 // the only way to read the log when the firmware never reaches a shell.
 //
 // The layout is the kernel's struct persistent_ram_buffer: the kernel keeps
-// the old contents when the signature matches and 0 <= start <= size <= the
-// data area.  The log is stored linearly (start stays 0); when the zone is
-// full the oldest half is dropped instead of wrapping.
+// data[start .. size) when the signature matches and
+// start <= size <= the data area.  The log is stored linearly; when the zone
+// is full the oldest half is dropped instead of wrapping.
 //
-#define RAMOOPS_BUFFER_SIG  0x43474244U  // PERSISTENT_RAM_SIG ("DBGC") ^ 0
+// The log does not start at offset 0.  On this device the first 0x11000 bytes
+// of the console zone (DRAM 0x4811f000-0x48130000) do not retain what was
+// written to them: 2-4% of the bytes come back with a bit flipped after a
+// reset, and the rest of the zone still loses about 0.5%.  Start therefore
+// sits at the first clean page and every value that matters is printed three
+// times for a majority vote.
+//
+// The zone header cannot move out of that lossy area, so after some resets the
+// kernel rejects the console zone and there is no console-ramoops-0 at all.
+// The log is therefore also appended to the pmsg zone, which follows the
+// console (0x40000) and ftrace (0x1000) zones of the same ramoops area
+// (ramoops.mem_address=0x48090000, pmsg_size=0x10000 on the running system)
+// and whose header has survived every reset so far.  It only holds the newest
+// part of the log, but that includes everything SimpleFbDxe prints.
+//
+#define RAMOOPS_BUFFER_SIG     0x43474244U  // PERSISTENT_RAM_SIG ("DBGC") ^ 0
+#define RAMOOPS_LOG_OFFSET     0x11000U
+#define RAMOOPS_PMSG_ADDRESS   0x0048160000ULL
+#define RAMOOPS_PMSG_SIZE      0x00010000U
+#define RAMOOPS_PMSG_OFFSET    0x00001000U
 
 typedef struct {
   UINT32  Sig;
@@ -307,18 +323,14 @@ typedef struct {
   UINT32  Size;
 } RAMOOPS_BUFFER;
 
-//
-// How long to wait for a frame in flight before triggering the next one.  A
-// command-mode frame is gated by the panel TE (8-17 ms), so a full wait per
-// line is expected; it drops to a single poll if the engine never goes idle.
-//
-STATIC UINTN mDsiWaitUs = 50000;
-
 STATIC
 VOID
-RamoopsWrite (
-  IN CONST UINT8  *Buffer,
-  IN UINTN         NumberOfBytes
+PersistentRamAppend (
+  IN EFI_PHYSICAL_ADDRESS Zone,
+  IN UINT32               ZoneSize,
+  IN UINT32               LogOffset,
+  IN CONST UINT8          *Buffer,
+  IN UINTN                NumberOfBytes
   )
 {
   volatile RAMOOPS_BUFFER *Ram;
@@ -328,19 +340,20 @@ RamoopsWrite (
   UINTN                    Keep;
   BOOLEAN                  Compacted;
 
-  Ram      = (volatile RAMOOPS_BUFFER *)(UINTN)FixedPcdGet32 (PcdRamoopsConsoleAddress);
-  Capacity = FixedPcdGet32 (PcdRamoopsConsoleSize) - sizeof (RAMOOPS_BUFFER);
-  Data     = (volatile UINT8 *)(Ram + 1);
+  Ram      = (volatile RAMOOPS_BUFFER *)(UINTN)Zone;
+  Capacity = ZoneSize - sizeof (RAMOOPS_BUFFER) - LogOffset;
+  Data     = (volatile UINT8 *)(Ram + 1) + LogOffset;
 
   // Every DEBUG build starts with the SEC banner ("Project Silicium for ...");
   // restart the log there so a reboot straight back into the firmware does
-  // not append to the old run.
-  if ((Ram->Sig != RAMOOPS_BUFFER_SIG) || (Ram->Start != 0) ||
-      (Ram->Size > Capacity) ||
+  // not append to the old run.  The signature goes last, so it only ever
+  // covers a consistent start and size.
+  if ((Ram->Sig != RAMOOPS_BUFFER_SIG) || (Ram->Start != LogOffset) ||
+      (Ram->Size > LogOffset + Capacity) ||
       (NumberOfBytes >= 8 && CompareMem (Buffer, "Project ", 8) == 0)) {
+    Ram->Start = LogOffset;
+    Ram->Size  = LogOffset;
     Ram->Sig   = RAMOOPS_BUFFER_SIG;
-    Ram->Start = 0;
-    Ram->Size  = 0;
   }
 
   if (NumberOfBytes > Capacity) {
@@ -348,7 +361,7 @@ RamoopsWrite (
     NumberOfBytes  = Capacity;
   }
 
-  OldSize   = Ram->Size;
+  OldSize   = Ram->Size - LogOffset;
   Compacted = (OldSize + NumberOfBytes > Capacity);
 
   if (Compacted) {
@@ -358,45 +371,28 @@ RamoopsWrite (
   }
 
   CopyMem ((VOID *)(Data + OldSize), Buffer, NumberOfBytes);
-  Ram->Size = (UINT32)(OldSize + NumberOfBytes);
+  Ram->Size = (UINT32)(LogOffset + OldSize + NumberOfBytes);
 
   // Keep DRAM current: the kernel maps this zone uncached.
   WriteBackInvalidateDataCacheRange ((VOID *)Ram, sizeof (RAMOOPS_BUFFER));
   WriteBackInvalidateDataCacheRange (
-    (VOID *)Data,
+    (VOID *)(Compacted ? Data : Data + OldSize),
     Compacted ? OldSize + NumberOfBytes : NumberOfBytes
     );
 }
 
-//
-// Append "Text 0xValue\n" to the ramoops copy only (never to the screen,
-// this runs below the console itself).
-//
 STATIC
 VOID
-RamoopsNote (
-  IN CONST CHAR8  *Text,
-  IN UINTN         Length,
-  IN UINT32        Value
+RamoopsWrite (
+  IN CONST UINT8  *Buffer,
+  IN UINTN         NumberOfBytes
   )
 {
-  STATIC CONST UINT8  Hex[] = "0123456789abcdef";
-  UINT8               Line[64];
-  UINTN               Index;
-  INTN                Shift;
-
-  for (Index = 0; Index < Length && Index < sizeof (Line) - 12; Index++) {
-    Line[Index] = (UINT8)Text[Index];
-  }
-
-  Line[Index++] = '0';
-  Line[Index++] = 'x';
-  for (Shift = 28; Shift >= 0; Shift -= 4) {
-    Line[Index++] = Hex[(Value >> Shift) & 0xF];
-  }
-
-  Line[Index] = '\n';
-  RamoopsWrite (Line, Index + 1);
+  PersistentRamAppend (FixedPcdGet32 (PcdRamoopsConsoleAddress),
+                       FixedPcdGet32 (PcdRamoopsConsoleSize), RAMOOPS_LOG_OFFSET,
+                       Buffer, NumberOfBytes);
+  PersistentRamAppend (RAMOOPS_PMSG_ADDRESS, RAMOOPS_PMSG_SIZE,
+                       RAMOOPS_PMSG_OFFSET, Buffer, NumberOfBytes);
 }
 
 UINTN
@@ -416,6 +412,15 @@ SerialPortWrite (
   UINT32                    RowBytes;
   BOOLEAN                   InterruptState;
 
+  // Get Interrupts State
+  InterruptState = ArmGetInterruptState ();
+
+  // Disable Interrupts: a DEBUG line from a timer tick must not interleave
+  // with this one, neither on the panel nor in the ramoops copy.
+  if (InterruptState) {
+    ArmDisableInterrupts ();
+  }
+
   // Capture the byte stream before anything can fail below.
   PearlLogAppend (Buffer, NumberOfBytes);
   RamoopsWrite (Buffer, NumberOfBytes);
@@ -423,6 +428,10 @@ SerialPortWrite (
   // Get Frame Buffer Memory
   Status = GetFrameBufferMemory (&FbBase, &FbLength);
   if (EFI_ERROR (Status)) {
+    if (InterruptState) {
+      ArmEnableInterrupts ();
+    }
+
     return 0;
   }
 
@@ -430,14 +439,6 @@ SerialPortWrite (
   RowBytes = (FONT_HEIGHT - 4) * GetFontScale () * (FB_WIDTH * FB_BPP);
   GetFbPositions (FbBase, FbLength, GetFontScale (), &CurrentPosition, &MaxPosition);
   StartPosition = *CurrentPosition;
-
-  // Get Interrupts State
-  InterruptState = ArmGetInterruptState ();
-
-  // Disable Interrupts
-  if (InterruptState) {
-    ArmDisableInterrupts ();
-  }
 
   // Write Debug Message to Frame Buffer
   for (UINTN i = 0; i < NumberOfBytes; i++) {
@@ -466,22 +467,11 @@ SerialPortWrite (
 
   WriteBackInvalidateDataCacheRange ((VOID *)FlushBase, FlushLength);
 
-  // The panel is in DSI command mode: nothing shows up until a frame is
-  // triggered, so push one per write.
-  if (!YuechuDsiWaitIdle (mDsiWaitUs)) {
-    // The engine may never go idle (no TE from the panel); stop waiting for
-    // it on every line and leave the state in the ramoops copy.
-    if (mDsiWaitUs != 0) {
-      RamoopsNote (
-        "DSI: busy timeout INTSTA",
-        sizeof ("DSI: busy timeout INTSTA") - 1,
-        MmioRead32 (FixedPcdGet32 (PcdDsiBase) + YUECHU_DSI_INTSTA)
-        );
-      mDsiWaitUs = 0;
-    }
-  }
-
-  YuechuDsiTrigger ();
+  // The panel is in DSI command mode and nothing shows up until a frame is
+  // triggered.  Only SimpleFbDxe does that, from its frame timer: every
+  // module links its own copy of this library, so pushing from here would
+  // restart the DSI from whichever module happens to print, with no shared
+  // state.  Text drawn before SimpleFbDxe runs is cleared by it anyway.
 
   return NumberOfBytes;
 }

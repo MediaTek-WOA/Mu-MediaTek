@@ -23,6 +23,14 @@
   #
   gYuechuTokenSpaceGuid.PcdDsiBase|0x14017000|UINT32|0x00010001
   gYuechuTokenSpaceGuid.PcdDispMutexBase|0x14001000|UINT32|0x00010005
+  #
+  # The rest of the primary display path (mt6895.dtsi): RDMA0, DSC0, the
+  # MIPI D-PHY transmitter and the MM0 clock/config block.
+  #
+  gYuechuTokenSpaceGuid.PcdRdma0Base|0x14006000|UINT32|0x00010006
+  gYuechuTokenSpaceGuid.PcdDsc0Base|0x14015000|UINT32|0x00010007
+  gYuechuTokenSpaceGuid.PcdMipiTx0Base|0x11f70000|UINT32|0x00010008
+  gYuechuTokenSpaceGuid.PcdMmsys0Base|0x14000000|UINT32|0x00010009
 
   #
   # ramoops console zone (pstore ramoops: console_size=0x40000 right after the

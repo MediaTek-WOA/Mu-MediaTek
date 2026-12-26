@@ -103,9 +103,10 @@
   gMediaTekTokenSpaceGuid.PcdPmifBase|0x1c804000
 
   #
-  # Boot Manager: no countdown for bring-up
+  # Boot Manager: wait 30 s so the firmware console can be read before the
+  # first boot option (the Windows PE on the ESP) starts.
   #
-  gEfiMdePkgTokenSpaceGuid.PcdPlatformBootTimeOut|0
+  gEfiMdePkgTokenSpaceGuid.PcdPlatformBootTimeOut|30
 
   #
   # Normal boot order. The keypad driver provides Volume Up, so the
@@ -114,10 +115,11 @@
   gSiliciumPkgTokenSpaceGuid.PcdUefiShellBootFirst|FALSE
 
   #
-  # Boot log: error-only for the interactive Boot Manager. Use 0x8000104F
-  # when UFS/link-up diagnostics are needed.
+  # Boot log: errors and warnings only. The DEBUG build mirrors the log into
+  # the ramoops console zone, which holds about 180 KiB, so the module load
+  # and protocol chatter (0x8000004F) stays off.
   #
-  gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|0x8000004F
+  gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|0x80000006
 
 [LibraryClasses]
   #

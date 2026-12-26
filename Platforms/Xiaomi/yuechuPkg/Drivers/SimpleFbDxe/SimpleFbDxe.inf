@@ -49,6 +49,10 @@
   gYuechuTokenSpaceGuid.PcdDsiBase
   gYuechuTokenSpaceGuid.PcdDispMutexBase
   gYuechuTokenSpaceGuid.PcdDsiFrameIntervalUs
+  gYuechuTokenSpaceGuid.PcdRdma0Base
+  gYuechuTokenSpaceGuid.PcdDsc0Base
+  gYuechuTokenSpaceGuid.PcdMipiTx0Base
+  gYuechuTokenSpaceGuid.PcdMmsys0Base
 
 [Guids]
   gEfiMdeModulePkgTokenSpaceGuid

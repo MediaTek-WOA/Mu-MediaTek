@@ -1,4 +1,4 @@
-/* SimpleFbDxe: Simple FrameBuffer */
+/* SimpleFbDxe: Simple Frame Buffer */
 #include <Library/BaseLib.h>
 #include <Library/BaseMemoryLib.h>
 #include <Library/CacheMaintenanceLib.h>
@@ -91,69 +91,33 @@ STATIC EFI_GRAPHICS_OUTPUT_PROTOCOL mDisplay = {
 /* MTK display OVL register layout (shared by the mt6789/mt6895/mt8183
  * families). The OVL base addresses are platform PCDs. */
 #define MTK_OVL_LAYER_COUNT 4U
-#define MTK_OVL_ENABLE      0x2CU
-#define MTK_OVL_CON(n)      (0x30U + (0x20U * (n)))
-#define MTK_OVL_PITCH(n)    (0x44U + (0x20U * (n)))
-#define MTK_OVL_ADDR(n)     (0xF40U + (0x20U * (n)))
-#define MTK_OVL_FORMAT_MASK 0x010F000U
-#define MTK_OVL_RGBA8888    (2U << 12)
-#define MTK_OVL_BYTE_SWAP   (1U << 24)
-#define MTK_OVL_AEN         (1U << 8)   /* per-pixel alpha enable */
+#define MTK_OVL_SRC_CON      0x2CU   // one enable bit per layer
+#define MTK_OVL_CON(n)       (0x30U + (0x20U * (n)))
+#define MTK_OVL_PITCH(n)     (0x44U + (0x20U * (n)))
+#define MTK_OVL_ADDR(n)      (0xF40U + (0x20U * (n)))
+#define MTK_OVL_FORMAT_MASK  0x010F000U
+#define MTK_OVL_RGBA8888     (2U << 12)
+#define MTK_OVL_BYTE_SWAP    (1U << 24)
+#define MTK_OVL_AEN          (1U << 8)   /* per-pixel alpha enable */
 
 /*
- * The panel is driven in MIPI DSI command mode: LK triggered exactly one
- * frame (its logo) and nothing refreshes the panel afterwards, so the GOP
- * output has to be pushed frame by frame.
+ * The panel is driven in MIPI DSI command mode and encoded in two DSC
+ * slices: LK and the kernel scan it out through the dual display pipe
+ * (OVL0/RDMA0 for the left 540 pixels, OVL1/RDMA2 for the right 540).  LK
+ * switches the DSI engine and both mutexes off after drawing its logo, so the
+ * pipeline has to be restarted and the GOP output pushed frame by frame
+ * (YuechuDsiFrame.h).
  */
 STATIC EFI_EVENT mFrameTimerEvent;
-STATIC UINT32    mFrameCount;
 
-#ifndef MDEPKG_NDEBUG
-#define DSI_TRACE_SAMPLES  8U
+// MT6895: with the DSI buffer enabled RDMA0 follows the DSI ultra signal
+// (mtk_rdma_start).
+#define RDMA_MEM_GMC_S4   0x0ECU
+#define DSI_BUF_CON0      0x400U
+#define DSI_BUF_BUF_EN    (1U << 0)
 
-typedef struct {
-  UINT32  Ms;
-  UINT32  IntSta;
-} DSI_TRACE_SAMPLE;
-
-/*
- * Sample INTSTA for 60 ms after the first trigger.  The samples are printed
- * afterwards: every DEBUG line pushes a frame of its own, which would
- * otherwise hide the very transition being traced.
- */
-STATIC
-VOID
-TraceFirstFrame (
-    IN UINT32 DsiBase)
-{
-  DSI_TRACE_SAMPLE Samples[DSI_TRACE_SAMPLES];
-  UINT32           Count = 0;
-  UINT32           Last;
-  UINT32           Now;
-  UINT32           Ms;
-
-  Last = MmioRead32 (DsiBase + YUECHU_DSI_INTSTA);
-  Samples[Count].Ms = 0;
-  Samples[Count].IntSta = Last;
-  Count++;
-
-  for (Ms = 1; Ms <= 60 && Count < DSI_TRACE_SAMPLES; Ms++) {
-    MicroSecondDelay (1000);
-    Now = MmioRead32 (DsiBase + YUECHU_DSI_INTSTA);
-    if (Now != Last) {
-      Samples[Count].Ms = Ms;
-      Samples[Count].IntSta = Now;
-      Count++;
-      Last = Now;
-    }
-  }
-
-  for (Ms = 0; Ms < Count; Ms++) {
-    DEBUG ((EFI_D_ERROR, "SimpleFbDxe: INTSTA 0x%08x @ %u ms\n",
-            Samples[Ms].IntSta, Samples[Ms].Ms));
-  }
-}
-#endif
+// The right half of the dual pipe reads the framebuffer one slice over.
+#define DUAL_SLICE_OFFSET (540U * FB_BYTES_PER_PIXEL)
 
 STATIC
 VOID
@@ -162,50 +126,48 @@ FrameTimerNotify (
     IN EFI_EVENT Event,
     IN VOID      *Context)
 {
-  UINT32 DsiBase = FixedPcdGet32 (PcdDsiBase);
-
   (VOID)Event;
   (VOID)Context;
 
-  // Never stall the timer for a frame that is still in flight; the next
-  // tick triggers it.
+  YuechuDispPathEnable ();
   if (!YuechuDsiWaitIdle (2000)) {
     return;
   }
 
-  YuechuDsiTrigger ();
-  mFrameCount++;
-
-#ifndef MDEPKG_NDEBUG
-  if (mFrameCount <= 3 || (mFrameCount % 300) == 0) {
-    DEBUG ((EFI_D_ERROR, "SimpleFbDxe: DSI frame %u pushed (INTSTA 0x%08x)\n",
-            mFrameCount, MmioRead32 (DsiBase + YUECHU_DSI_INTSTA)));
-  }
-#endif
+  YuechuDsiSendFrame ();
 }
 
+/*
+ * Repoint the enabled layers of one overlay to the framebuffer, or to the
+ * second slice of it for the right half of the dual pipe.  LK leaves the
+ * overlay layer pointing at its own logo buffer; with the framebuffer
+ * cleared or redrawn the layer has to follow.
+ */
 STATIC
 VOID
 MtkAdoptOverlay(
     IN UINT32                  OverlayBase,
     IN EFI_PHYSICAL_ADDRESS    FrameBufferAddress,
     IN UINT32                  FrameBufferSize,
-    IN UINT32                  FrameBufferStride)
+    IN UINT32                  FrameBufferStride,
+    IN UINT32                  AddressOffset,
+    IN BOOLEAN                 Force)
 {
   UINT32 Enabled;
   UINT32 Layer;
   UINT32 Address;
   UINT32 Con;
 
-  Enabled = MmioRead32 (OverlayBase + MTK_OVL_ENABLE);
+  Enabled = MmioRead32 (OverlayBase + MTK_OVL_SRC_CON);
   for (Layer = 0; Layer < MTK_OVL_LAYER_COUNT; Layer++) {
     if ((Enabled & (1U << Layer)) == 0) {
       continue;
     }
 
     Address = MmioRead32 (OverlayBase + MTK_OVL_ADDR (Layer));
-    if (Address < FrameBufferAddress ||
-        Address >= FrameBufferAddress + (3ULL * FrameBufferSize)) {
+    if (!Force &&
+        (Address < FrameBufferAddress ||
+         Address >= FrameBufferAddress + (3ULL * FrameBufferSize))) {
       continue;
     }
 
@@ -218,7 +180,8 @@ MtkAdoptOverlay(
     Con &= ~MTK_OVL_AEN;
     MmioWrite32 (OverlayBase + MTK_OVL_CON (Layer), Con);
     MmioWrite32 (OverlayBase + MTK_OVL_PITCH (Layer), FrameBufferStride);
-    MmioWrite32 (OverlayBase + MTK_OVL_ADDR (Layer), (UINT32)FrameBufferAddress);
+    MmioWrite32 (OverlayBase + MTK_OVL_ADDR (Layer),
+                 (UINT32)FrameBufferAddress + AddressOffset);
   }
 }
 
@@ -402,20 +365,24 @@ SimpleFbDxeInitialize(
   }
   ASSERT_EFI_ERROR(Status);
 
-  // Match the mainline simplefb handoff: LK may leave an enabled overlay
-  // layer with a stale address, pitch, or pixel format.  Repoint only
-  // layers belonging to the three framebuffer slots.  The OVL bases are
-  // platform PCDs; 0 disables the takeover.
-  UINT32 Ovl0Base    = FixedPcdGet32 (PcdMipiFrameBufferOvl0Base);
-  UINT32 Ovl0_2LBase = FixedPcdGet32 (PcdMipiFrameBufferOvl0_2LBase);
-  if (Ovl0Base != 0) {
-    MtkAdoptOverlay (Ovl0Base, FrameBufferAddress,
-                     FrameBufferSize, LineLength);
-  }
-  if (Ovl0_2LBase != 0) {
-    MtkAdoptOverlay (Ovl0_2LBase, FrameBufferAddress,
-                     FrameBufferSize, LineLength);
-  }
+  UINT32 DsiBase   = FixedPcdGet32 (PcdDsiBase);
+  UINT32 Rdma0Base = FixedPcdGet32 (PcdRdma0Base);
+
+  /*
+   * The dual pipe scans the panel in two 540-pixel slices: the left-half
+   * overlays (OVL0, OVL1_2L) read column 0 of the framebuffer and the
+   * right-half overlays (OVL1, OVL3_2L on dispsys1) read column 540.
+   * Repoint every enabled layer of both halves; LK's logo layers were
+   * elsewhere.
+   */
+  MtkAdoptOverlay (YUECHU_OVL0_BASE, FrameBufferAddress, FrameBufferSize,
+                   LineLength, 0, FALSE);
+  MtkAdoptOverlay (YUECHU_OVL1_2L_BASE, FrameBufferAddress, FrameBufferSize,
+                   LineLength, 0, FALSE);
+  MtkAdoptOverlay (YUECHU_OVL1_BASE, FrameBufferAddress, FrameBufferSize,
+                   LineLength, DUAL_SLICE_OFFSET, TRUE);
+  MtkAdoptOverlay (YUECHU_OVL3_2L_BASE, FrameBufferAddress, FrameBufferSize,
+                   LineLength, DUAL_SLICE_OFFSET, TRUE);
 
   // zhuowei: clear the screen to black
   // UEFI standard requires this, since text is white - see
@@ -425,54 +392,29 @@ SimpleFbDxeInitialize(
   }
 
   /*
-   * Command-mode handoff: dump what LK left behind, make sure the display
-   * mutex that releases OVL/RDMA/DSI is enabled (the kernel's
-   * mtk_disp_mutex_enable/trigger writes the same bit), push the first
-   * frame and keep pushing from a timer.
+   * Command-mode handoff: restart the DSI engine and release both multex
+   * halves, push the first frame and keep pushing from a timer.
    */
-  UINT32 DsiBase   = FixedPcdGet32 (PcdDsiBase);
-  UINT32 MutexBase = FixedPcdGet32 (PcdDispMutexBase);
-  DEBUG ((EFI_D_ERROR,
-          "SimpleFbDxe: DSI CON 0x%08x MODE 0x%08x TXRX 0x%08x INTSTA 0x%08x\n",
-          MmioRead32 (DsiBase + YUECHU_DSI_CON_CTRL),
-          MmioRead32 (DsiBase + YUECHU_DSI_MODE_CTRL),
-          MmioRead32 (DsiBase + YUECHU_DSI_TXRX_CTRL),
-          MmioRead32 (DsiBase + YUECHU_DSI_INTSTA)));
-  if (MutexBase != 0) {
-    DEBUG ((EFI_D_ERROR,
-            "SimpleFbDxe: MUTEX0 EN 0x%08x RST 0x%08x MOD 0x%08x SOF 0x%08x\n",
-            MmioRead32 (MutexBase + YUECHU_MUTEX_EN (0)),
-            MmioRead32 (MutexBase + YUECHU_MUTEX_RST (0)),
-            MmioRead32 (MutexBase + YUECHU_MUTEX_MOD (0)),
-            MmioRead32 (MutexBase + YUECHU_MUTEX_SOF (0))));
-    if ((MmioRead32 (MutexBase + YUECHU_MUTEX_EN (0)) & 1U) == 0) {
-      MmioWrite32 (MutexBase + YUECHU_MUTEX_EN (0), 1);
-      DEBUG ((EFI_D_ERROR, "SimpleFbDxe: display mutex 0 enabled\n"));
+  if (Rdma0Base != 0) {
+    UINT32 GlobalCon = MmioRead32 (Rdma0Base + 0x010);
+
+    // mtk_rdma_start(): engine on; on MT6895 RDMA0 follows the DSI ultra
+    // signal when the DSI buffer is enabled.
+    if ((GlobalCon & 1U) == 0) {
+      MmioWrite32 (Rdma0Base + 0x010, GlobalCon | 1U);
+    }
+
+    if (((MmioRead32 (DsiBase + DSI_BUF_CON0) & DSI_BUF_BUF_EN) != 0) &&
+        (MmioRead32 (Rdma0Base + RDMA_MEM_GMC_S4) != 1U)) {
+      MmioWrite32 (Rdma0Base + RDMA_MEM_GMC_S4, 1U);
     }
   }
-  if (Ovl0Base != 0) {
-    DEBUG ((EFI_D_ERROR, "SimpleFbDxe: OVL0 EN 0x%08x L0 CON 0x%08x ADDR 0x%08x PITCH 0x%08x\n",
-            MmioRead32 (Ovl0Base + MTK_OVL_ENABLE),
-            MmioRead32 (Ovl0Base + MTK_OVL_CON (0)),
-            MmioRead32 (Ovl0Base + MTK_OVL_ADDR (0)),
-            MmioRead32 (Ovl0Base + MTK_OVL_PITCH (0))));
-  }
-  if (Ovl0_2LBase != 0) {
-    DEBUG ((EFI_D_ERROR, "SimpleFbDxe: OVL0_2L EN 0x%08x L0 CON 0x%08x ADDR 0x%08x PITCH 0x%08x\n",
-            MmioRead32 (Ovl0_2LBase + MTK_OVL_ENABLE),
-            MmioRead32 (Ovl0_2LBase + MTK_OVL_CON (0)),
-            MmioRead32 (Ovl0_2LBase + MTK_OVL_ADDR (0)),
-            MmioRead32 (Ovl0_2LBase + MTK_OVL_PITCH (0))));
-  }
 
+  YuechuDsiEnable ();
+  YuechuDispPathEnable ();
   YuechuDsiWaitIdle (50000);
-  YuechuDsiTrigger ();
-  mFrameCount = 1;
-#ifndef MDEPKG_NDEBUG
-  TraceFirstFrame (DsiBase);
-  DEBUG ((EFI_D_ERROR, "SimpleFbDxe: first frame triggered (INTSTA 0x%08x)\n",
-          MmioRead32 (DsiBase + YUECHU_DSI_INTSTA)));
-#endif
+  YuechuDsiSendFrame ();
+  DEBUG ((EFI_D_ERROR, "SimpleFbDxe: display handoff complete, frame timer started\n"));
 
   // Period is in 100 ns units.
   Status = gBS->CreateEvent (EVT_TIMER | EVT_NOTIFY_SIGNAL, TPL_CALLBACK,

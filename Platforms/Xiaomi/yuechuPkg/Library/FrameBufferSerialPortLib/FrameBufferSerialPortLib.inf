@@ -19,7 +19,6 @@
   ArmLib
   BaseMemoryLib
   CacheMaintenanceLib
-  IoLib
   MemoryMapHelperLib
   PcdLib
   TimerLib
@@ -29,6 +28,5 @@
   gSiliciumPkgTokenSpaceGuid.PcdFrameBufferHeight
   gSiliciumPkgTokenSpaceGuid.PcdFrameBufferColorDepth
   gSiliciumPkgTokenSpaceGuid.PcdFrameBufferDelay
-  gYuechuTokenSpaceGuid.PcdDsiBase
   gYuechuTokenSpaceGuid.PcdRamoopsConsoleAddress
   gYuechuTokenSpaceGuid.PcdRamoopsConsoleSize
