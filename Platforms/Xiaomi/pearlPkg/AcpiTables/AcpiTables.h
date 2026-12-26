@@ -44,7 +44,7 @@
 #define PEARL_GIC_REDISTRIBUTOR_BASE   0x0C040000
 #define PEARL_GIC_REDISTRIBUTOR_SIZE   0x00200000
 #define PEARL_GIC_REDISTRIBUTOR_STRIDE 0x00040000
-#define PEARL_CPU_COUNT                8
+#define PEARL_CPU_COUNT                1   /* single-core Windows bring-up */
 
 //
 // CPU MPIDRs (affinity order):

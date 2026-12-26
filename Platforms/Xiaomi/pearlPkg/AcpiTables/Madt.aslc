@@ -56,14 +56,7 @@ PEARL_MULTIPLE_APIC_DESCRIPTION_TABLE Madt = {
     0                                         // UINT32 Flags
   },
   {
-    PEARL_GICC (0),
-    PEARL_GICC (1),
-    PEARL_GICC (2),
-    PEARL_GICC (3),
-    PEARL_GICC (4),
-    PEARL_GICC (5),
-    PEARL_GICC (6),
-    PEARL_GICC (7)
+    PEARL_GICC (0)
   },
   {
     EFI_ACPI_6_3_GICD,                        // UINT8  Type
