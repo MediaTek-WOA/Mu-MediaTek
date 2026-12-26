@@ -1,0 +1,17 @@
+diff --git a/MdeModulePkg/Library/UefiBootManagerLib/BmBoot.c b/MdeModulePkg/Library/UefiBootManagerLib/BmBoot.c
+index 6e093e9..1a29d50 100644
+--- a/MdeModulePkg/Library/UefiBootManagerLib/BmBoot.c
++++ b/MdeModulePkg/Library/UefiBootManagerLib/BmBoot.c
+@@ -2195,6 +2195,12 @@ EfiBootManagerBoot (
+ 
+   REPORT_STATUS_CODE (EFI_PROGRESS_CODE, PcdGet32 (PcdProgressCodeOsLoaderStart));
+ 
++  DEBUG ((
++    DEBUG_ERROR,
++    "BDS: StartImage option %04x \"%s\"\n",
++    BootOption->OptionNumber,
++    (BootOption->Description != NULL) ? BootOption->Description : L"(null)"
++    ));
+   Status = gBS->StartImage (ImageHandle, &BootOption->ExitDataSize, &BootOption->ExitData);
+   DEBUG ((DEBUG_INFO | DEBUG_LOAD, "Image Return Status = %r\n", Status));
+   BootOption->Status = Status;

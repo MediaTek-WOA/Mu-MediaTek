@@ -1,0 +1,22 @@
+diff --git a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
+index 3c20568..75f1f99 100644
+--- a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
++++ b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
+@@ -823,7 +823,9 @@ CoreExitBootServices (
+     (EFI_SOFTWARE_EFI_BOOT_SERVICE | EFI_SW_BS_PC_EXIT_BOOT_SERVICES)
+     );
+ 
++  DEBUG ((DEBUG_ERROR, "EBS: memory-protection enter\n"));
+   MemoryProtectionExitBootServicesCallback ();
++  DEBUG ((DEBUG_ERROR, "EBS: memory-protection exit\n"));
+ 
+   //
+   // Disable interrupt of Debug timer.
+@@ -862,6 +864,7 @@ CoreExitBootServices (
+   //
+   gRuntime->AtRuntime = TRUE;
+ 
++  DEBUG ((DEBUG_ERROR, "EBS: CoreExitBootServices complete\n"));
+   return Status;
+ }
+ 
