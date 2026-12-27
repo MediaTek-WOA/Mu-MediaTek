@@ -97,6 +97,9 @@ STATIC EFI_GRAPHICS_OUTPUT_PROTOCOL mDisplay = {
 #define MTK_OVL_RGBA8888    (2U << 12)
 #define MTK_OVL_BYTE_SWAP   (1U << 24)
 #define MTK_OVL_AEN         (1U << 8)   /* per-pixel alpha enable */
+#define MTK_OVL1_BASE       0x14402000U
+#define MTK_OVL3_2L_BASE    0x14403000U
+#define DUAL_SLICE_OFFSET   (540U * FB_BYTES_PER_PIXEL)
 
 STATIC
 VOID
@@ -104,7 +107,9 @@ MtkAdoptOverlay(
     IN UINT32                  OverlayBase,
     IN EFI_PHYSICAL_ADDRESS    FrameBufferAddress,
     IN UINT32                  FrameBufferSize,
-    IN UINT32                  FrameBufferStride)
+    IN UINT32                  FrameBufferStride,
+    IN UINT32                  AddressOffset,
+    IN BOOLEAN                 Force)
 {
   UINT32 Enabled;
   UINT32 Layer;
@@ -118,8 +123,9 @@ MtkAdoptOverlay(
     }
 
     Address = MmioRead32 (OverlayBase + MTK_OVL_ADDR (Layer));
-    if (Address < FrameBufferAddress ||
-        Address >= FrameBufferAddress + (3ULL * FrameBufferSize)) {
+    if (!Force &&
+        (Address < FrameBufferAddress ||
+         Address >= FrameBufferAddress + (3ULL * FrameBufferSize))) {
       continue;
     }
 
@@ -132,7 +138,8 @@ MtkAdoptOverlay(
     Con &= ~MTK_OVL_AEN;
     MmioWrite32 (OverlayBase + MTK_OVL_CON (Layer), Con);
     MmioWrite32 (OverlayBase + MTK_OVL_PITCH (Layer), FrameBufferStride);
-    MmioWrite32 (OverlayBase + MTK_OVL_ADDR (Layer), (UINT32)FrameBufferAddress);
+    MmioWrite32 (OverlayBase + MTK_OVL_ADDR (Layer),
+                 (UINT32)FrameBufferAddress + AddressOffset);
   }
 }
 
@@ -324,12 +331,17 @@ SimpleFbDxeInitialize(
   UINT32 Ovl0_2LBase = FixedPcdGet32 (PcdMipiFrameBufferOvl0_2LBase);
   if (Ovl0Base != 0) {
     MtkAdoptOverlay (Ovl0Base, FrameBufferAddress,
-                     FrameBufferSize, LineLength);
+                     FrameBufferSize, LineLength, 0, FALSE);
   }
   if (Ovl0_2LBase != 0) {
     MtkAdoptOverlay (Ovl0_2LBase, FrameBufferAddress,
-                     FrameBufferSize, LineLength);
+                     FrameBufferSize, LineLength, 0, FALSE);
   }
+  // Dual-pipe right half (dispsys1 OVL1 / OVL3_2L): read column 540.
+  MtkAdoptOverlay (MTK_OVL1_BASE, FrameBufferAddress,
+                   FrameBufferSize, LineLength, DUAL_SLICE_OFFSET, TRUE);
+  MtkAdoptOverlay (MTK_OVL3_2L_BASE, FrameBufferAddress,
+                   FrameBufferSize, LineLength, DUAL_SLICE_OFFSET, TRUE);
 
   // zhuowei: clear the screen to black
   // UEFI standard requires this, since text is white - see

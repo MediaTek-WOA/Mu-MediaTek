@@ -32,13 +32,13 @@ typedef struct {
     (i),                                                         \
     EFI_ACPI_6_3_GIC_ENABLED,                                    \
     0,                                                           \
+    23,                                                          \
     0,                                                           \
     0,                                                           \
     0,                                                           \
     0,                                                           \
+    25,                                                          \
     0,                                                           \
-    0,                                                           \
-    (PEARL_GIC_REDISTRIBUTOR_BASE + (i) * PEARL_GIC_REDISTRIBUTOR_STRIDE), \
     PEARL_MPIDR (i),                                             \
     0,                                                           \
     0,                                                           \

@@ -381,6 +381,52 @@ PersistentRamAppend (
     );
 }
 
+//
+// Third copy of the debug stream, using the xaga mainline "XAGR" ring format
+// in the non-secure log_store region (0x7FFBF000, 64 KiB).  LK's PL_LOG_STORE
+// copies log_store into the expdb partition on the next boot, so the log
+// survives even cold/WDT resets when ramoops is cleared.
+//
+#define XAGR_LOG_ADDRESS  0x007FFCF000ULL  // log_store + 64 KiB (avoid Android's xaga-marker-writer)
+#define XAGR_LOG_SIZE     0x00010000U
+#define XAGR_RING_OFFSET  0x00002000U
+#define XAGR_RING_SIZE    0x0000E000U
+#define XAGR_MAGIC        0x52474158U  // "XAGR"
+
+STATIC
+VOID
+XagrLogAppend (
+  IN CONST UINT8  *Buffer,
+  IN UINTN         NumberOfBytes
+  )
+{
+  volatile UINT32 *Hdr;
+  volatile UINT8  *Ring;
+  UINT32           Cursor;
+  UINT32           Total;
+  UINTN            Index;
+
+  Hdr  = (volatile UINT32 *)(UINTN)XAGR_LOG_ADDRESS;
+  Ring = (volatile UINT8 *)(UINTN)(XAGR_LOG_ADDRESS + XAGR_RING_OFFSET);
+
+  if ((Hdr[0] != XAGR_MAGIC) ||
+      (NumberOfBytes >= 8 && CompareMem (Buffer, "Project ", 8) == 0)) {
+    Hdr[1] = 0;
+    Hdr[2] = 0;
+    Hdr[0] = XAGR_MAGIC;
+  }
+
+  Cursor = Hdr[1];
+  Total  = Hdr[2];
+  for (Index = 0; Index < NumberOfBytes; Index++) {
+    Ring[(Cursor + Index) % XAGR_RING_SIZE] = Buffer[Index];
+  }
+  Hdr[1] = Cursor + (UINT32)NumberOfBytes;
+  Hdr[2] = Total + (UINT32)NumberOfBytes;
+
+  WriteBackInvalidateDataCacheRange ((VOID *)Hdr, XAGR_LOG_SIZE);
+}
+
 STATIC
 VOID
 RamoopsWrite (
@@ -424,6 +470,7 @@ SerialPortWrite (
   // Capture the byte stream before anything can fail below.
   PearlLogAppend (Buffer, NumberOfBytes);
   RamoopsWrite (Buffer, NumberOfBytes);
+  XagrLogAppend (Buffer, NumberOfBytes);
 
   // Get Frame Buffer Memory
   Status = GetFrameBufferMemory (&FbBase, &FbLength);

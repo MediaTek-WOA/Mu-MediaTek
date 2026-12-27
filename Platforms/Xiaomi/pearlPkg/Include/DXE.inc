@@ -49,7 +49,6 @@
   INF SiliciumPkg/Drivers/SimpleFbDxe/SimpleFbDxe.inf
 !endif
 
-  # no-quiesce ablation: keep the driver built but out of the FV
-  # INF pearlPkg/Drivers/HandoffQuiesceDxe/HandoffQuiesceDxe.inf
+  INF pearlPkg/Drivers/HandoffQuiesceDxe/HandoffQuiesceDxe.inf
 
   INF MdeModulePkg/Universal/BdsDxe/BdsDxe.inf

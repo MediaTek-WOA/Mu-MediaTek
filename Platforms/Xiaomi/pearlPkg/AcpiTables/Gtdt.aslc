@@ -38,8 +38,11 @@ EFI_ACPI_6_3_GENERIC_TIMER_DESCRIPTION_TABLE Gtdt = {
   GTDT_GTIMER_FLAGS,                            // UINT32 VirtualTimerFlags
   FixedPcdGet32 (PcdArmArchTimerHypIntrNum),    // UINT32 NonSecurePL2TimerGSIV
   GTDT_GTIMER_FLAGS,                            // UINT32 NonSecurePL2TimerFlags
+  0xFFFFFFFFFFFFFFFFULL,                        // UINT64 CntReadBasePhysicalAddress (not memory mapped)
   0,                                            // UINT32 PlatformTimerCount
-  0                                             // UINT32 PlatformTimerOffset
+  0,                                            // UINT32 PlatformTimerOffset
+  0,                                            // UINT32 VirtualPL2TimerGSIV
+  0                                             // UINT32 VirtualPL2TimerFlags
 };
 
 //
