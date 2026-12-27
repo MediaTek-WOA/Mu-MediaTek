@@ -32,13 +32,13 @@ typedef struct {
     (i),                                                         \
     EFI_ACPI_6_3_GIC_ENABLED,                                    \
     0,                                                           \
+    23,                                                          \
     0,                                                           \
     0,                                                           \
     0,                                                           \
     0,                                                           \
+    25,                                                          \
     0,                                                           \
-    0,                                                           \
-    (YUECHU_GIC_REDISTRIBUTOR_BASE + (i) * YUECHU_GIC_REDISTRIBUTOR_STRIDE), \
     YUECHU_MPIDR (i),                                            \
     0,                                                           \
     0,                                                           \
