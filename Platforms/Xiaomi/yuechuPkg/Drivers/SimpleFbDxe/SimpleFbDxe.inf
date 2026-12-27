@@ -32,6 +32,7 @@
   TimerLib
   FrameBufferBltLib
   CacheMaintenanceLib
+  ArmSmcLib
 
 [Protocols]
   gEfiGraphicsOutputProtocolGuid ## PRODUCES
@@ -53,6 +54,8 @@
   gYuechuTokenSpaceGuid.PcdDsc0Base
   gYuechuTokenSpaceGuid.PcdMipiTx0Base
   gYuechuTokenSpaceGuid.PcdMmsys0Base
+  gYuechuTokenSpaceGuid.PcdGceBase
+  gYuechuTokenSpaceGuid.PcdMminfraBase
 
 [Guids]
   gEfiMdeModulePkgTokenSpaceGuid

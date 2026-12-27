@@ -132,6 +132,14 @@ gMemoryDescriptor[] = {
   {"Keypad",             0x001C00E000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
   {"PMIF",               0x001C804000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
   {"SPMIMST",            0x001C801000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
+  // The GCE clock gates and the display command-queue engine (YuechuGceFrame.h).
+  {"MMINFRA Config",     0x001E800000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
+  {"MDP IOMMU",          0x001E810000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
+  {"GCE",                0x001E980000, 0x00004000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
+  // VDE1, the power domain of the SMI larb the GCE fetches through, and its clocks.
+  {"SPM",                0x001C001000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
+  {"VDEC SMI LARB4",     0x001602E000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
+  {"VDEC GCON",          0x001602F000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
 };
 
 VOID

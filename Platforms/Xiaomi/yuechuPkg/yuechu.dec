@@ -33,6 +33,14 @@
   gYuechuTokenSpaceGuid.PcdMmsys0Base|0x14000000|UINT32|0x00010009
 
   #
+  # GCE-D (gce@1e980000), the command-queue engine that runs the hardware
+  # frame loop of the command-mode OLED, and the mminfra_config block that
+  # gates its clocks (CLK_MMINFRA_GCE_D / CLK_MMINFRA_GCE_26M).
+  #
+  gYuechuTokenSpaceGuid.PcdGceBase|0x1E980000|UINT32|0x0001000A
+  gYuechuTokenSpaceGuid.PcdMminfraBase|0x1E800000|UINT32|0x0001000B
+
+  #
   # ramoops console zone (pstore ramoops: console_size=0x40000 right after the
   # 0x8f000 dump zone at mem_address=0x48090000). The debug stream is mirrored
   # here so it survives a warm reset and shows up as
@@ -43,5 +51,7 @@
 
   #
   # Period of the GOP frame trigger (command mode has no continuous scanout).
+  # Only used when the GCE frame loop is unavailable: 60 Hz, the usual TE
+  # rate of the panel.
   #
-  gYuechuTokenSpaceGuid.PcdDsiFrameIntervalUs|33000|UINT32|0x00010004
+  gYuechuTokenSpaceGuid.PcdDsiFrameIntervalUs|16667|UINT32|0x00010004

@@ -15,6 +15,7 @@
 #include <Protocol/GraphicsOutput.h>
 #include <Uefi.h>
 #include <YuechuDsiFrame.h>
+#include <YuechuGceFrame.h>
 
 /// Defines
 /*
@@ -106,9 +107,20 @@ STATIC EFI_GRAPHICS_OUTPUT_PROTOCOL mDisplay = {
  * (OVL0/RDMA0 for the left 540 pixels, OVL1/RDMA2 for the right 540).  LK
  * switches the DSI engine and both mutexes off after drawing its logo, so the
  * pipeline has to be restarted and the GOP output pushed frame by frame
- * (YuechuDsiFrame.h).
+ * (YuechuDsiFrame.h): by a GCE thread from ExitBootServices on, and before
+ * that from this timer if GCE is unavailable.
  */
 STATIC EFI_EVENT mFrameTimerEvent;
+STATIC UINT32    mFrameTimerTicks;
+STATIC UINT32    mFrameTimerSkipped;
+STATIC UINT32    mFrameTimerTeMiss;
+STATIC UINT32    mFrameTimerTeHits;
+
+// Without a TE, push every second tick (30 Hz at the 60 Hz tick).
+#define FRAME_TIMER_TE_MISS_MAX 2U
+
+// The rate line is printed after about a second of timer ticks (60 Hz).
+#define FRAME_TIMER_REPORT_TICKS 60U
 
 // MT6895: with the DSI buffer enabled RDMA0 follows the DSI ultra signal
 // (mtk_rdma_start).
@@ -126,15 +138,45 @@ FrameTimerNotify (
     IN EFI_EVENT Event,
     IN VOID      *Context)
 {
-  (VOID)Event;
-  (VOID)Context;
+    (VOID)Event;
+    (VOID)Context;
 
-  YuechuDispPathEnable ();
-  if (!YuechuDsiWaitIdle (2000)) {
-    return;
-  }
+    UINT32 DsiBase = FixedPcdGet32 (PcdDsiBase);
+    UINT32 IntSta;
 
-  YuechuDsiSendFrame ();
+    /*
+     * Never touch the mutexes while the previous frame is still being
+     * scanned out: resetting MUTEX_EN mid-frame restarts the pipe and shows
+     * up as a flash on the command-mode panel.
+     */
+    if (!YuechuDsiWaitIdle (0)) {
+      mFrameTimerSkipped++;
+    } else {
+      /*
+       * Push on a latched TE so the transfer starts in the panel's blanking
+       * window.  If the panel does not report TE in UEFI, push anyway after
+       * FRAME_TIMER_TE_MISS_MAX ticks so the screen keeps updating.
+       */
+      IntSta = MmioRead32 (DsiBase + YUECHU_DSI_INTSTA);
+      if (((IntSta & YUECHU_DSI_TE_RDY) != 0) ||
+          (++mFrameTimerTeMiss >= FRAME_TIMER_TE_MISS_MAX)) {
+        if ((IntSta & YUECHU_DSI_TE_RDY) != 0) {
+          MmioWrite32 (DsiBase + YUECHU_DSI_INTSTA, IntSta & ~YUECHU_DSI_TE_RDY);
+          mFrameTimerTeHits++;
+        }
+        mFrameTimerTeMiss = 0;
+        YuechuDispPathEnable ();
+        YuechuDsiSendFrame ();
+      } else {
+        mFrameTimerSkipped++;
+      }
+    }
+
+    // One rate line: how many ticks really pushed a frame.
+    if (++mFrameTimerTicks == FRAME_TIMER_REPORT_TICKS) {
+      DEBUG ((EFI_D_ERROR, "SimpleFbDxe: frame timer: %u of %u ticks pushed a frame, %u on TE\n",
+              mFrameTimerTicks - mFrameTimerSkipped, mFrameTimerTicks, mFrameTimerTeHits));
+    }
 }
 
 /*
@@ -414,17 +456,33 @@ SimpleFbDxeInitialize(
   YuechuDispPathEnable ();
   YuechuDsiWaitIdle (50000);
   YuechuDsiSendFrame ();
-  DEBUG ((EFI_D_ERROR, "SimpleFbDxe: display handoff complete, frame timer started\n"));
 
   // Period is in 100 ns units.
   Status = gBS->CreateEvent (EVT_TIMER | EVT_NOTIFY_SIGNAL, TPL_CALLBACK,
                              FrameTimerNotify, NULL, &mFrameTimerEvent);
-  if (!EFI_ERROR (Status)) {
-    Status = gBS->SetTimer (mFrameTimerEvent, TimerPeriodic,
-                            (UINT64)FixedPcdGet32 (PcdDsiFrameIntervalUs) * 10);
-  }
 
   ASSERT_EFI_ERROR (Status);
+
+  /*
+   * A UEFI timer only pushes frames until ExitBootServices.  A GCE thread
+   * runs the same loop in hardware and keeps the panel refreshing under the
+   * OS; the timer is only armed as the fallback for units where GCE does
+   * not take the loop.  Nothing pushes frames while the thread is probed.
+   */
+  if (YuechuGceFrameLoopStart ()) {
+    DEBUG ((EFI_D_ERROR, "SimpleFbDxe: display handoff complete, GCE frame loop\n"));
+  } else {
+    YuechuDispPathEnable ();
+    YuechuDsiWaitIdle (50000);
+    YuechuDsiSendFrame ();
+
+    if (!EFI_ERROR (Status)) {
+      gBS->SetTimer (mFrameTimerEvent, TimerPeriodic,
+                     (UINT64)FixedPcdGet32 (PcdDsiFrameIntervalUs) * 10);
+    }
+
+    DEBUG ((EFI_D_ERROR, "SimpleFbDxe: display handoff complete, frame timer started\n"));
+  }
 
   /* Register handle */
   Status = gBS->InstallMultipleProtocolInterfaces(

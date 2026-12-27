@@ -48,8 +48,10 @@
 #include <Library/TimerLib.h>
 
 #define YUECHU_DSI_START          0x000U
+#define YUECHU_DSI_INTEN          0x008U
 #define YUECHU_DSI_INTSTA         0x00CU
 #define YUECHU_DSI_CON_CTRL       0x010U
+#define YUECHU_DSI_MODE_CTRL      0x014U
 #define YUECHU_DSI_CMDQ_SIZE      0x060U
 #define YUECHU_DSI_RACK           0x084U
 #define YUECHU_DSI_CMDQ0          0xD00U
@@ -59,6 +61,7 @@
 
 #define YUECHU_DSI_LPRX_RD_RDY    (1U << 0)
 #define YUECHU_DSI_CMD_DONE       (1U << 1)
+#define YUECHU_DSI_TE_RDY         (1U << 2)
 #define YUECHU_DSI_VM_DONE        (1U << 3)
 #define YUECHU_DSI_FRAME_DONE     (1U << 4)
 #define YUECHU_DSI_BUSY           (1U << 31)
