@@ -58,7 +58,7 @@
   gMediaTekTokenSpaceGuid.PcdMipiFrameBufferHeight|2460
   gMediaTekTokenSpaceGuid.PcdMipiFrameBufferVisibleWidth|1080
   gMediaTekTokenSpaceGuid.PcdMipiFrameBufferLayers|3
-  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferPixelFormat|1   # RGB (a8r8g8b8 word order)
+  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferPixelFormat|0   # BGR (Windows GOP requires PixelBlueGreenRedReserved8BitPerColor)
   gMediaTekTokenSpaceGuid.PcdMipiFrameBufferOvl0Base|0x14002000
   gMediaTekTokenSpaceGuid.PcdMipiFrameBufferOvl0_2LBase|0x14003000
 

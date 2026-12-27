@@ -96,9 +96,10 @@ STATIC EFI_GRAPHICS_OUTPUT_PROTOCOL mDisplay = {
 #define MTK_OVL_CON(n)       (0x30U + (0x20U * (n)))
 #define MTK_OVL_PITCH(n)     (0x44U + (0x20U * (n)))
 #define MTK_OVL_ADDR(n)      (0xF40U + (0x20U * (n)))
-#define MTK_OVL_FORMAT_MASK  0x010F000U
+#define MTK_OVL_FORMAT_MASK  0x0300F000U
 #define MTK_OVL_RGBA8888     (2U << 12)
 #define MTK_OVL_BYTE_SWAP    (1U << 24)
+#define MTK_OVL_RGB_SWAP     (1U << 25)
 #define MTK_OVL_AEN          (1U << 8)   /* per-pixel alpha enable */
 
 /*
@@ -215,7 +216,9 @@ MtkAdoptOverlay(
 
     Con = MmioRead32 (OverlayBase + MTK_OVL_CON (Layer));
     Con = (Con & ~MTK_OVL_FORMAT_MASK) |
-          MTK_OVL_RGBA8888 | MTK_OVL_BYTE_SWAP;
+          ((FixedPcdGet32 (PcdMipiFrameBufferPixelFormat) == 1)
+             ? (MTK_OVL_RGBA8888 | MTK_OVL_BYTE_SWAP)
+             : (MTK_OVL_RGBA8888 | MTK_OVL_BYTE_SWAP | MTK_OVL_RGB_SWAP));
     // Windows bootmgr leaves the reserved alpha byte at zero for many
     // pixels.  With OVL per-pixel alpha enabled those pixels disappear.
     Con = (Con & ~0xFFU) | 0xFFU;
