@@ -1,0 +1,36 @@
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = RothkoFrameBufferSerialPortLib
+  FILE_GUID                      = FA635298-59A9-4958-BDFC-B6984E02A864
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = SerialPortLib
+
+[Sources]
+  FrameBufferSerialPortLib.c
+  FrameBuffer.h
+  Font.h
+
+[Packages]
+  ArmPkg/ArmPkg.dec
+  MdePkg/MdePkg.dec
+  SiliciumPkg/SiliciumPkg.dec
+  rothkoPkg/rothko.dec
+
+[LibraryClasses]
+  ArmLib
+  BaseLib
+  BaseMemoryLib
+  CacheMaintenanceLib
+  MemoryMapHelperLib
+  PcdLib
+  TimerLib
+
+[FixedPcd]
+  gRothkoTokenSpaceGuid.PcdFrameBufferStride
+  gSiliciumPkgTokenSpaceGuid.PcdFrameBufferWidth
+  gSiliciumPkgTokenSpaceGuid.PcdFrameBufferHeight
+  gSiliciumPkgTokenSpaceGuid.PcdFrameBufferColorDepth
+  gSiliciumPkgTokenSpaceGuid.PcdFrameBufferDelay
+  gRothkoTokenSpaceGuid.PcdFrameBufferFontScale
+  gRothkoTokenSpaceGuid.PcdFrameBufferFreezeWhenFull

@@ -1,0 +1,34 @@
+[Defines]
+  INF_VERSION    = 0x00010005
+  BASE_NAME      = YunluoDisplayInitDxe
+  FILE_GUID      = 68DE3134-6D2E-4871-9F04-73BE5BADE572
+  MODULE_TYPE    = DXE_DRIVER
+  VERSION_STRING = 1.0
+  ENTRY_POINT    = YunluoDisplayInitialize
+
+[Sources]
+  YunluoDisplayInitDxe.c
+  OvlScanout.h
+
+[Packages]
+  ArmPkg/ArmPkg.dec
+  MdePkg/MdePkg.dec
+  SiliciumPkg/SiliciumPkg.dec
+  yunluoPkg/yunluo.dec
+
+[LibraryClasses]
+  DebugLib
+  IoLib
+  PcdLib
+  MemoryMapHelperLib
+  UefiDriverEntryPoint
+
+[FixedPcd]
+  gYunluoTokenSpaceGuid.PcdFrameBufferStride
+  gYunluoTokenSpaceGuid.PcdFrameBufferRotation
+  gSiliciumPkgTokenSpaceGuid.PcdFrameBufferWidth
+  gSiliciumPkgTokenSpaceGuid.PcdFrameBufferHeight
+  gSiliciumPkgTokenSpaceGuid.PcdFrameBufferColorDepth
+
+[Depex]
+  TRUE

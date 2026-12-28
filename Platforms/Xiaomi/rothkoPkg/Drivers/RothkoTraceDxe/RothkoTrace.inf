@@ -1,0 +1,23 @@
+[Defines]
+  INF_VERSION = 0x00010019
+  BASE_NAME = RothkoTrace
+  FILE_GUID = 01a6b229-865a-4e09-bddb-d76b73b34e5b
+  MODULE_TYPE = DXE_DRIVER
+  ENTRY_POINT = TraceEntry
+[Sources]
+  RothkoTrace.c
+[Packages]
+  MdePkg/MdePkg.dec
+[LibraryClasses]
+  BaseLib
+  DebugLib
+  IoLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+  SerialPortLib
+  PrintLib
+[Protocols]
+  gEfiPartitionInfoProtocolGuid
+  gEfiBlockIoProtocolGuid
+[Depex]
+  TRUE

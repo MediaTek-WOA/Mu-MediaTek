@@ -1,0 +1,14 @@
+# Redmi K70 Ultra (MT6989), 24 GiB
+[boot_shim]
+requires_kernel_header = true
+
+[uefi_fd]
+base = 0x40400000
+size = 0x200000
+
+[boot_image_kernel]
+kernel_compression = "gzip"
+append_dtb = false
+
+[boot_image]
+header_version = 4

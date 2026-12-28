@@ -1,0 +1,26 @@
+##
+# Redmi Pad platform tables and eight-core A55/A76 topology.
+##
+[Defines]
+  INF_VERSION    = 0x00010005
+  BASE_NAME      = AcpiTables
+  FILE_GUID      = 7E374E25-8E01-4FEE-87F2-390C23C606CD
+  MODULE_TYPE    = USER_DEFINED
+  VERSION_STRING = 1.1
+
+# Keep prebuilt tables in the ACPI section of the ACPITABLE rule.
+# Explicit ASL binaries would shadow the AML compiled from [Sources].
+[Binaries]
+  ACPI|FACP.aml
+  ACPI|APIC.aml
+  ACPI|GTDT.aml
+  ACPI|SSDT.aml
+  ACPI|DBG2.aml
+
+[Packages]
+  MdePkg/MdePkg.dec
+
+[Sources]
+  SSDT_UFS.asl
+  DSDT.asl
+  PPTT.asl

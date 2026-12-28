@@ -1,0 +1,38 @@
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = MtkUfsDxe
+  FILE_GUID                      = B585928E-3ADA-4DC1-8401-24F7181D9B26
+  MODULE_TYPE                    = UEFI_DRIVER
+  VERSION_STRING                 = 0.1
+  ENTRY_POINT                    = MtkUfsEntryPoint
+
+[Sources]
+  MtkUfsDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  ArmPkg/ArmPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  ArmSmcLib
+  DebugLib
+  CacheMaintenanceLib
+  DevicePathLib
+  DxeServicesTableLib
+  IoLib
+  TimerLib
+  MemoryAllocationLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+  UefiLib
+
+[Protocols]
+  gEdkiiUfsHostControllerProtocolGuid ## PRODUCES
+  gEdkiiUfsHcPlatformProtocolGuid     ## PRODUCES
+  gEfiDevicePathProtocolGuid          ## PRODUCES
+
+[Depex]
+  TRUE

@@ -1,0 +1,22 @@
+##
+# Rothko board display settings.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  DEC_SPECIFICATION = 0x00010005
+  PACKAGE_NAME      = rothkoPkg
+  PACKAGE_GUID      = 965E3C2A-782B-40D4-87C9-2A1AEF51CED0
+  PACKAGE_VERSION   = 0.1
+
+[Includes]
+  Include
+
+[Guids]
+  gRothkoEntryArgHobGuid = { 0xDAEE82E6, 0x8090, 0x4E72, { 0xBF, 0xB9, 0x78, 0xC1, 0x3C, 0xD4, 0xE3, 0x59 } }
+  gRothkoTokenSpaceGuid = { 0x98248288, 0xF908, 0x4966, { 0x80, 0x1A, 0x89, 0xAA, 0x47, 0xD3, 0xE4, 0x2F } }
+
+[PcdsFixedAtBuild]
+  gRothkoTokenSpaceGuid.PcdFrameBufferStride|1248|UINT32|0x00000001
+  gRothkoTokenSpaceGuid.PcdFrameBufferFontScale|0|UINT8|0x00000002
+  gRothkoTokenSpaceGuid.PcdFrameBufferFreezeWhenFull|FALSE|BOOLEAN|0x00000003

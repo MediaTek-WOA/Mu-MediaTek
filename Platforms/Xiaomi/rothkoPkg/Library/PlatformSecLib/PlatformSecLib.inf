@@ -1,0 +1,31 @@
+##
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+[Defines]
+  INF_VERSION    = 0x00010005
+  BASE_NAME      = RothkoPlatformSecLib
+  FILE_GUID      = 0F034246-7D81-4FBA-9023-491A56A72A4F
+  MODULE_TYPE    = SEC
+  VERSION_STRING = 1.0
+  LIBRARY_CLASS  = PlatformSecLib
+  CONSTRUCTOR    = RothkoPublishDtb
+
+[Sources]
+  PlatformSec.c
+  PublishDtb.c
+
+[Sources.AArch64]
+  AArch64/PlatformHelper.S
+
+[Packages]
+  rothkoPkg/rothko.dec
+  ArmPkg/ArmPkg.dec
+  MdePkg/MdePkg.dec
+  SiliciumPkg/SiliciumPkg.dec
+
+[LibraryClasses]
+  HobLib
+  MemoryMapHelperLib
+
+[Guids]
+  gRothkoEntryArgHobGuid
