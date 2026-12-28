@@ -120,18 +120,10 @@
 #define MTK_UFS_DUMP_PERIOD_100NS 40000000ULL /* 4 s */
 #define MTK_UFS_DUMP_COUNT        5U
 
-/*
- * AUTO_HIBERNATE_IDLE_TIMER: AUTO_HIBERNATE_TIMER [23:0] scaled by
- * 10^AUTO_HIBERNATE_SCALE [27:24].  Zero does not disable auto-hibernate, it
- * asks the link to hibernate the moment it goes idle, so every 4KB data
- * segment of a transfer pays a hibernate/exit handshake and throughput
- * collapses to ~0.6MB/s.  This is the value the kernel installs when the host
- * supports auto-hibernate (ufshcd_probe_hba(): timer 150, scale 3).
- */
+/* Auto-hibernate idle timer: 150, scale 3. Zero disables auto-hibernate. */
 #define YUNLUO_UFS_AHIT_DEFAULT   0x03000096U
 
 /* UFSHCI register offsets and Interrupt Status fields used below. */
-#define MTK_UFS_REG_HCS           0x04U
 #define MTK_UFS_REG_IS            0x20U
 #define MTK_UFS_IS_UPMCS          0x10U   /* UIC Power Mode Change Status */
 
@@ -766,7 +758,7 @@ MtkUfsChangePwrModeHs (
     return EFI_TIMEOUT;
   }
 
-  Value = (MmioRead32 (YUNLUO_UFS_HCI_BASE + MTK_UFS_REG_HCS) >> 8) & 0x7;
+  Value = (MmioRead32 (YUNLUO_UFS_HCI_BASE + UFS_HC_STATUS_OFFSET) >> 8) & 0x7;
   DEBUG ((DEBUG_ERROR, "UFS MTK: pwr mode done upmcrs=%u\n", Value));
   return EFI_SUCCESS;
 }
@@ -928,8 +920,8 @@ MtkUfsCallback (
       MtkUfsDumpAttr (Interface, "maxtxslow", UFS_PA_MAXTXSPEEDSLOW);
       MtkUfsDumpAttr (Interface, "txterm", UFS_PA_TXTERMINATION);
       DEBUG ((DEBUG_ERROR, "UFS MTK: hcs=0x%x ahit=0x%x\n",
-              MmioRead32 (YUNLUO_UFS_HCI_BASE + 0x04),
-              MmioRead32 (YUNLUO_UFS_HCI_BASE + 0x18)));
+              MmioRead32 (YUNLUO_UFS_HCI_BASE + UFS_HC_STATUS_OFFSET),
+              MmioRead32 (YUNLUO_UFS_HCI_BASE + UFS_HC_AHIT_OFFSET)));
     }
 
     MtkUfsChangePwrModeHs (Interface);
@@ -960,13 +952,14 @@ MtkUfsClearHciErrors (
   VOID
   )
 {
-  // UECPA/UECD* are read-to-clear, not write-one-to-clear registers.
-  (VOID)MmioRead32 (YUNLUO_UFS_HCI_BASE + 0x38);
-  (VOID)MmioRead32 (YUNLUO_UFS_HCI_BASE + 0x3C);
-  (VOID)MmioRead32 (YUNLUO_UFS_HCI_BASE + 0x40);
-  (VOID)MmioRead32 (YUNLUO_UFS_HCI_BASE + 0x44);
-  (VOID)MmioRead32 (YUNLUO_UFS_HCI_BASE + 0x48);
-  MmioWrite32 (YUNLUO_UFS_HCI_BASE + 0x20, BIT2);
+  // Consume UIC errors before acknowledging the pending W1C status bits.
+  (VOID)MmioRead32 (YUNLUO_UFS_HCI_BASE + UFS_HC_UECPA_OFFSET);
+  (VOID)MmioRead32 (YUNLUO_UFS_HCI_BASE + UFS_HC_UECDL_OFFSET);
+  (VOID)MmioRead32 (YUNLUO_UFS_HCI_BASE + UFS_HC_UECN_OFFSET);
+  (VOID)MmioRead32 (YUNLUO_UFS_HCI_BASE + UFS_HC_UECT_OFFSET);
+  (VOID)MmioRead32 (YUNLUO_UFS_HCI_BASE + UFS_HC_UECDME_OFFSET);
+  MmioWrite32 (YUNLUO_UFS_HCI_BASE + UFS_HC_IS_OFFSET,
+               MmioRead32 (YUNLUO_UFS_HCI_BASE + UFS_HC_IS_OFFSET));
 }
 
 /* End firmware DMA before BootServices memory becomes owned by Windows.
@@ -1009,7 +1002,7 @@ MtkUfsExitBootServices (
     return;
   }
 
-  MmioWrite32 (YUNLUO_UFS_HCI_BASE + UFS_HC_IS_OFFSET, 0xFFFFFFFF);
+  MtkUfsClearHciErrors ();
   MmioWrite32 (YUNLUO_UFS_HCI_BASE + UFS_HC_UTRLBA_OFFSET, 0);
   MmioWrite32 (YUNLUO_UFS_HCI_BASE + UFS_HC_UTRLBAU_OFFSET, 0);
   MmioWrite32 (YUNLUO_UFS_HCI_BASE + UFS_HC_UTMRLBA_OFFSET, 0);

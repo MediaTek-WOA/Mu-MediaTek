@@ -17,7 +17,7 @@
  *     Compiler ID      "INTL"
  *     Compiler Version 0x20240827 (539232295)
  */
-DefinitionBlock ("", "DSDT", 2, "MTK   ", "MT6789 ", 0x00000003)
+DefinitionBlock ("", "DSDT", 2, "MTK   ", "MT6789 ", 0x00000004)
 {
     Scope (_SB)
     {
@@ -100,5 +100,20 @@ DefinitionBlock ("", "DSDT", 2, "MTK   ", "MT6789 ", 0x00000003)
                 Return (0x0F)
             }
         }
+
+        // NT36523 GPIO access is owned by the OS touch driver.
+        Device (YTCH)
+        {
+            Name (_HID, "YUNT0001")
+            Name (_UID, Zero)
+            Name (_DDN, "yunluo NT36523 touchscreen")
+            Name (_STA, 0x0F)
+            Name (_CRS, ResourceTemplate ()
+            {
+                Memory32Fixed (ReadWrite, 0x10005000, 0x00001000)
+            })
+        }
+
+#include "SSDT_UFS.asl"
     }
 }

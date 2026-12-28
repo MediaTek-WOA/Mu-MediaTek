@@ -21,6 +21,5 @@
   MdePkg/MdePkg.dec
 
 [Sources]
-  SSDT_UFS.asl
   DSDT.asl
   PPTT.asl
