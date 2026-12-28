@@ -50,6 +50,7 @@
   MemoryMapLib|yunluoPkg/Library/MemoryMapLib/MemoryMapLib.inf
   KeypadDeviceLib|yunluoPkg/Library/KeypadDeviceLib/KeypadDeviceLib.inf
   PlatformSecLib|yunluoPkg/Library/PlatformSecLib/PlatformSecLib.inf
+  DeviceBootManagerLib|yunluoPkg/Library/DeviceBootManagerLib/DeviceBootManagerLib.inf
   # Mu boot policy without the Pearl-specific ESP diagnostics and USB device modes.
   MsBootOptionsLib|PcBdsPkg/Library/MsBootOptionsLib/MsBootOptionsLib.inf
 !if $(TARGET) == DEBUG
@@ -77,6 +78,7 @@
   MdeModulePkg/Bus/Scsi/ScsiDiskDxe/ScsiDiskDxe.inf
   SiliciumPkg/Drivers/KeypadDxe/KeypadDxe.inf
   SiliciumPkg/Drivers/KeypadDeviceDxe/KeypadDeviceDxe.inf
+  yunluoPkg/Application/YunluoUsbMsd/YunluoUsbMsd.inf
   ShellPkg/Application/Shell/Shell.inf {
     <PcdsFixedAtBuild>
       gEfiShellPkgTokenSpaceGuid.PcdShellLibAutoInitialize|FALSE

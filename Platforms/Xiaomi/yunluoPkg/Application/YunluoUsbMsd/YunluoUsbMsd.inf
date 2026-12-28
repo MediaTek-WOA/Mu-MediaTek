@@ -1,0 +1,39 @@
+## SPDX-License-Identifier: GPL-2.0-or-later
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = YunluoUsbMsd
+  FILE_GUID                      = 8B2E6F41-5C3A-4E91-9D72-3A1F0B8C6E24
+  MODULE_TYPE                    = UEFI_APPLICATION
+  VERSION_STRING                 = 1.1
+  ENTRY_POINT                    = UefiMain
+
+[Sources]
+  Main.c
+  UsbMsd.c
+  Musb.c
+  Bot.c
+  Scsi.c
+  Media.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  MediaTekPkg/MediaTekPkg.dec
+
+[Protocols]
+  gEfiBlockIoProtocolGuid
+  gEfiScsiIoProtocolGuid
+  gEdkiiUfsHostControllerProtocolGuid
+  gMediaTekClockProtocolGuid
+  gMediaTekPmicProtocolGuid
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DevicePathLib
+  IoLib
+  MemoryAllocationLib
+  TimerLib
+  UefiApplicationEntryPoint
+  UefiBootServicesTableLib
+  UefiLib

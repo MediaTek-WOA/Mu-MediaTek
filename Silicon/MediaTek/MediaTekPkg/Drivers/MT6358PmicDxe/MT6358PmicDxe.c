@@ -581,7 +581,7 @@ VOID
 PowerButtonPressed (
   OUT BOOLEAN *Pressed)
 {
-  UINT16 Value;
+  UINT16 Value = 0xFFFF;
 
   // Read status of the power button from TopStatus register
   mPmicWrapper->Read (MT6358_TOPSTATUS, &Value);
@@ -594,7 +594,7 @@ VOID
 HomeButtonPressed (
   OUT BOOLEAN *Pressed)
 {
-  UINT16 Value;
+  UINT16 Value = 0xFFFF;
 
   // Read status of the home button from TopStatus register
   mPmicWrapper->Read (MT6358_TOPSTATUS, &Value);

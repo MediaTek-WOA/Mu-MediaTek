@@ -114,6 +114,11 @@ PlatformBootManagerAfterConsole ()
     DEBUG ((EFI_D_ERROR, "%a: Failed to Display Boot Logo! Status = %r\n", __FUNCTION__, Status));
   }
 
+  // Execute Secondary After Console before registering the Boot Manager key
+  // callback so device-specific hotkeys (e.g. USB Mass Storage) are not
+  // preempted into the Boot Manager menu.
+  DeviceBootManagerAfterConsole ();
+
   // Register Key Callback
   Status = RegisterKeyCallback ((EFI_DEVICE_PATH_PROTOCOL *)&KeypadDevicePath);
   if (!EFI_ERROR (Status) && GopProtocol != NULL) {
@@ -125,9 +130,6 @@ PlatformBootManagerAfterConsole ()
     XPos = (ScreenWidth - AsciiStrLen (ComboMessage) * EFI_GLYPH_WIDTH) / 2;
     YPos = ScreenHeight * 48 / 50;
   }
-
-  // Execute Secondary After Console
-  DeviceBootManagerAfterConsole ();
 }
 
 VOID

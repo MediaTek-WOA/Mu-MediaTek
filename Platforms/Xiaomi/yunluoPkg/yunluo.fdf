@@ -100,6 +100,7 @@ READ_LOCK_STATUS   = TRUE
   #
   INF MdeModulePkg/Application/BootManagerMenuApp/BootManagerMenuApp.inf
   INF PcBdsPkg/MsBootPolicy/MsBootPolicy.inf
+  INF yunluoPkg/Application/YunluoUsbMsd/YunluoUsbMsd.inf
 
   #
   # RAW Files
