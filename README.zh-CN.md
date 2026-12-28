@@ -20,9 +20,10 @@
 ```text
 Silicon/MediaTek/<SoC>Pkg/      # 共享 SoC 驱动、寄存器/内存定义与 ACPI 辅助代码
 Platforms/<Vendor>/<Device>Pkg/ # 机型专属 DSC/FDF、MemoryMapLib、AcpiTables (DSDT/MADT/PPTT/GTDT/FADT)
-WindowsDrivers/MT6895/          # Windows 11 ARM64 原生内核驱动（ufs、bat、keys、syna3907）
 docs/                           # 架构与分区保护文档
 ```
+
+- **Windows ARM64 驱动：** 独立存放于 [`MediaTek-WOA/mtk-woa-drivers`](https://github.com/MediaTek-WOA/mtk-woa-drivers) 仓库，不与 UEFI 混合。
 
 ## 文档
 

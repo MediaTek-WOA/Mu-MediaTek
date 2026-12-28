@@ -23,7 +23,7 @@ The two layers do not conflict: Windows never sees the Boot LUNs containing `pre
 
 ## 3. Windows Driver Layer (`mtkufs.sys`)
 
-Source: [`WindowsDrivers/MT6895/mtkufs/mtkufs.c`](../WindowsDrivers/MT6895/mtkufs/mtkufs.c)
+Source: [`MediaTek-WOA/mtk-woa-drivers`](https://github.com/MediaTek-WOA/mtk-woa-drivers) (`MT6895/mtkufs/mtkufs.c`)
 
 ### 3.1 Hide Boot LUN 0 / 1, Expose Only LUN 2
 - Set `ConfigInfo->MaximumNumberOfLogicalUnits = 1`.

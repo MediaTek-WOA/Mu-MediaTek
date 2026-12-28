@@ -20,9 +20,10 @@ Want to add your MediaTek device? See the [Porting Guide](#how-to-port-a-new-med
 ```text
 Silicon/MediaTek/<SoC>Pkg/      # Shared SoC drivers, memory/register headers, ACPI helpers
 Platforms/<Vendor>/<Device>Pkg/ # Per-device DSC/FDF, MemoryMapLib, AcpiTables (DSDT/MADT/PPTT/GTDT/FADT)
-WindowsDrivers/MT6895/          # Windows 11 ARM64 native kernel drivers (ufs, bat, keys, syna3907)
 docs/                           # Architecture & protection documentation
 ```
+
+- **Windows ARM64 Drivers:** Kept in a separate repository: [`MediaTek-WOA/mtk-woa-drivers`](https://github.com/MediaTek-WOA/mtk-woa-drivers)
 
 ## Documentation
 
