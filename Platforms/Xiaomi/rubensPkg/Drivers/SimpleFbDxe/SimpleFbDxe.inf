@@ -1,0 +1,69 @@
+# SimpleFbDxe.inf: Implements Simple Frame Buffer in UEFI.
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = SimpleFbDxe
+  FILE_GUID                      = E744FE80-B01F-47D4-9312-EB23B9C43F9D
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = SimpleFbDxeInitialize
+
+[Sources.common]
+  SimpleFbDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  ArmPkg/ArmPkg.dec
+  MT6895Pkg/MT6895Pkg.dec
+  rubensPkg/rubens.dec
+
+[LibraryClasses]
+  BaseLib
+  ReportStatusCodeLib
+  UefiLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+  BaseMemoryLib
+  DebugLib
+  IoLib
+  PcdLib
+  TimerLib
+  FrameBufferBltLib
+  CacheMaintenanceLib
+  ArmSmcLib
+
+[Protocols]
+  gEfiGraphicsOutputProtocolGuid ## PRODUCES
+  gEfiCpuArchProtocolGuid
+
+[FixedPcd]
+  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferAddress
+  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferWidth
+  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferHeight
+  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferLayers
+  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferVisibleWidth
+  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferPixelFormat
+  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferOvl0Base
+  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferOvl0_2LBase
+  gRubensTokenSpaceGuid.PcdDsiBase
+  gRubensTokenSpaceGuid.PcdDispMutexBase
+  gRubensTokenSpaceGuid.PcdDsiFrameIntervalUs
+  gRubensTokenSpaceGuid.PcdRdma0Base
+  gRubensTokenSpaceGuid.PcdDsc0Base
+  gRubensTokenSpaceGuid.PcdMipiTx0Base
+  gRubensTokenSpaceGuid.PcdMmsys0Base
+  gRubensTokenSpaceGuid.PcdGceBase
+  gRubensTokenSpaceGuid.PcdMminfraBase
+
+[Guids]
+  gEfiMdeModulePkgTokenSpaceGuid
+
+[Pcd]
+  gEfiMdeModulePkgTokenSpaceGuid.PcdVideoHorizontalResolution
+  gEfiMdeModulePkgTokenSpaceGuid.PcdVideoVerticalResolution
+
+[Depex]
+  gEfiCpuArchProtocolGuid
+

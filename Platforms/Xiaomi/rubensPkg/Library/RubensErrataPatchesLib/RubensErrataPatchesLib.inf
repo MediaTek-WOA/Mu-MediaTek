@@ -1,0 +1,23 @@
+## @file
+# Rubens platform errata hooks: winload transfer marker.
+#
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = RubensErrataPatchesLib
+  FILE_GUID                      = 09070EF2-9433-468E-B12A-BBA78199739C
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = ErrataPatchesLib
+
+[Sources]
+  RubensErrataPatchesLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  SiliciumPkg/SiliciumPkg.dec
+
+[LibraryClasses]
+  DebugLib

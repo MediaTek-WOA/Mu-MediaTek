@@ -1,0 +1,57 @@
+##
+# rubensPkg - Redmi K50 (rubens, MediaTek MT6895)
+#
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  DEC_SPECIFICATION              = 0x00010005
+  PACKAGE_NAME                   = RubensPkg
+  PACKAGE_GUID                   = 009BF2E5-0CCB-42D4-964B-CAA93636228D
+  PACKAGE_VERSION                = 0.1
+
+[Includes]
+  Include
+
+[Guids]
+  gRubensTokenSpaceGuid = { 0x4c7e1d43, 0x4e02, 0x42fd, { 0x9a, 0x50, 0x54, 0x29, 0xb6, 0xe9, 0x0d, 0x0c } }
+
+[PcdsFixedAtBuild]
+  #
+  # DSI0 controller (dsi@14017000) that drives the command-mode OLED, and the
+  # display mutex that gates the OVL -> RDMA -> DSI path (disp_mutex@14001000).
+  #
+  gRubensTokenSpaceGuid.PcdDsiBase|0x14017000|UINT32|0x00010001
+  gRubensTokenSpaceGuid.PcdDispMutexBase|0x14001000|UINT32|0x00010005
+  #
+  # The rest of the primary display path (mt6895.dtsi): RDMA0, DSC0, the
+  # MIPI D-PHY transmitter and the MM0 clock/config block.
+  #
+  gRubensTokenSpaceGuid.PcdRdma0Base|0x14006000|UINT32|0x00010006
+  gRubensTokenSpaceGuid.PcdDsc0Base|0x14015000|UINT32|0x00010007
+  gRubensTokenSpaceGuid.PcdMipiTx0Base|0x11f70000|UINT32|0x00010008
+  gRubensTokenSpaceGuid.PcdMmsys0Base|0x14000000|UINT32|0x00010009
+
+  #
+  # GCE-D (gce@1e980000), the command-queue engine that runs the hardware
+  # frame loop of the command-mode OLED, and the mminfra_config block that
+  # gates its clocks (CLK_MMINFRA_GCE_D / CLK_MMINFRA_GCE_26M).
+  #
+  gRubensTokenSpaceGuid.PcdGceBase|0x1E980000|UINT32|0x0001000A
+  gRubensTokenSpaceGuid.PcdMminfraBase|0x1E800000|UINT32|0x0001000B
+
+  #
+  # ramoops console zone (pstore ramoops: console_size=0x40000 right after the
+  # 0x8f000 dump zone at mem_address=0x48090000). The debug stream is mirrored
+  # here so it survives a warm reset and shows up as
+  # /sys/fs/pstore/console-ramoops-0 in Android.
+  #
+  gRubensTokenSpaceGuid.PcdRamoopsConsoleAddress|0x4811F000|UINT32|0x00010002
+  gRubensTokenSpaceGuid.PcdRamoopsConsoleSize|0x40000|UINT32|0x00010003
+
+  #
+  # Period of the GOP frame trigger (command mode has no continuous scanout).
+  # Only used when the GCE frame loop is unavailable: 60 Hz, the usual TE
+  # rate of the panel.
+  #
+  gRubensTokenSpaceGuid.PcdDsiFrameIntervalUs|16667|UINT32|0x00010004
