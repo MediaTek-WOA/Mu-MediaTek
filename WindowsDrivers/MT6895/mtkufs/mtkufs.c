@@ -605,16 +605,16 @@ static void MtkUfsFinishSrb(MTKUFS_DEV_EXT *ext, PSCSI_REQUEST_BLOCK srb)
             if ((resp[1] & 0x20u) && resid <= srb->DataTransferLength) {
                 srb->DataTransferLength -= resid;
             }
-            /* Copy out from non-cached bounce buffer if used (100% cache-coherent for _CCA=0) */
+            /* Copy out INQUIRY (0x12) and READ CAPACITY (0x25/0x9E) from non-cached bounce buffer */
             if (ext->ActiveUseBounce) {
                 const uint8_t *db = ext->Dma->bounce;
-                if ((srb->SrbFlags & SRB_FLAGS_DATA_IN) &&
+                uint8_t op = srb->Cdb[0];
+                if ((op == 0x12u || op == 0x25u || op == 0x9Eu) &&
                     srb->DataBuffer && srb->DataTransferLength > 0 &&
                     srb->DataTransferLength <= sizeof(ext->Dma->bounce))
                 {
                     copy_mem(srb->DataBuffer, db, srb->DataTransferLength);
                 }
-                uint8_t op = srb->Cdb[0];
                 if (op == 0x12u && (srb->Cdb[1] & 1u) == 0 && srb->DataTransferLength >= 32) {
                     for (int i = 0; i < 24; i++) {
                         uint8_t c = db[8 + i];
@@ -688,6 +688,15 @@ static BOOLEAN MtkUfsStartIo(PVOID HwDeviceExtension, PSCSI_REQUEST_BLOCK Srb)
 
     g_ufs_start_cnt++;
     g_ufs_last_op = Srb->Cdb[0];
+
+    /* Temporarily return NOT_READY/ERROR for READ(10/16) to isolate 0x50 vs READ CAPACITY */
+    if (Srb->Cdb[0] == 0x28u || Srb->Cdb[0] == 0x88u) {
+        Srb->ScsiStatus = SCSISTAT_GOOD;
+        Srb->SrbStatus  = SRB_STATUS_ERROR;
+        g_ufs_last_st   = SRB_STATUS_ERROR;
+        StorPortNotification(RequestComplete, ext, Srb);
+        return TRUE;
+    }
 
     /* Handle REPORT LUNS (0xA0) locally so Windows only ever sees mapped LUN 2 as LUN 0 */
     if (Srb->Cdb[0] == 0xA0u && Srb->DataBuffer && Srb->DataTransferLength >= 16) {
