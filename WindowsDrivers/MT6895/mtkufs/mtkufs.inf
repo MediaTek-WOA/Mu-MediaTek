@@ -1,0 +1,45 @@
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = SCSIAdapter
+ClassGuid   = {4D36E97B-E325-11CE-BFC1-08002BE10318}
+Provider    = %MfgName%
+DriverVer   = 12/28/2026,1.0.0.0
+
+[DestinationDirs]
+DefaultDestDir = 12
+
+[SourceDisksNames]
+1 = %DiskName%
+
+[SourceDisksFiles]
+mtkufs.sys = 1
+
+[Manufacturer]
+%MfgName% = MTKUFS, NTARM64
+
+[MTKUFS.NTARM64]
+%DeviceDesc% = MtkUfs_Install, ACPI\MTKU0001
+%DeviceDesc% = MtkUfs_Install, ACPI\VEN_MTKU&DEV_0001
+
+[MtkUfs_Install.NT]
+CopyFiles = MtkUfs_CopyFiles
+
+[MtkUfs_CopyFiles]
+mtkufs.sys
+
+[MtkUfs_Install.NT.Services]
+AddService = mtkufs, 0x00000002, MtkUfs_Service_Inst
+
+[MtkUfs_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 0
+ErrorControl   = 1
+ServiceBinary  = %12%\mtkufs.sys
+LoadOrderGroup = SCSI Miniport
+
+[Strings]
+MfgName     = "MediaTek"
+DiskName    = "MT6895 UFS Driver Disk"
+DeviceDesc  = "MediaTek MT6895 UFS 3.1 Host Controller"
+ServiceDesc = "MediaTek MT6895 UFS Storport Miniport"

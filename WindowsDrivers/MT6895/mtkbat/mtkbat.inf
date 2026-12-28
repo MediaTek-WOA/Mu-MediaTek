@@ -1,0 +1,44 @@
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = Battery
+ClassGuid   = {72631e54-78a4-11d0-bcf7-00aa00b7b32a}
+Provider    = %MfgName%
+DriverVer   = 12/28/2026,1.0.0.0
+
+[DestinationDirs]
+DefaultDestDir = 12
+
+[SourceDisksNames]
+1 = %DiskName%
+
+[SourceDisksFiles]
+mtkbat.sys = 1
+
+[Manufacturer]
+%MfgName% = MTKBAT, NTARM64
+
+[MTKBAT.NTARM64]
+%DeviceDesc% = MtkBat_Install, ACPI\MTKB6375
+%DeviceDesc% = MtkBat_Install, ACPI\VEN_MTKB&DEV_6375
+
+[MtkBat_Install.NT]
+CopyFiles = MtkBat_CopyFiles
+
+[MtkBat_CopyFiles]
+mtkbat.sys
+
+[MtkBat_Install.NT.Services]
+AddService = mtkbat, 0x00000002, MtkBat_Service_Inst
+
+[MtkBat_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %12%\mtkbat.sys
+
+[Strings]
+MfgName     = "Texas Instruments / MediaTek"
+DiskName    = "MT6895 Battery Driver Disk"
+DeviceDesc  = "TI BQ28Z610 Fuel Gauge Battery (MT6375)"
+ServiceDesc = "TI BQ28Z610 / MT6375 Battery Class Miniport"

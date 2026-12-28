@@ -1,0 +1,7 @@
+MT6895/build/
+*.obj
+*.lib
+*.sys
+*.key
+*.pem
+*.cer

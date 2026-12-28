@@ -1,0 +1,44 @@
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = HIDClass
+ClassGuid   = {745a17a0-74d3-11d0-b6fe-00a0c90f57da}
+Provider    = %MfgName%
+DriverVer   = 12/28/2026,1.0.0.0
+
+[DestinationDirs]
+DefaultDestDir = 12
+
+[SourceDisksNames]
+1 = %DiskName%
+
+[SourceDisksFiles]
+mtkkeys.sys = 1
+
+[Manufacturer]
+%MfgName% = MTKKEYS, NTARM64
+
+[MTKKEYS.NTARM64]
+%DeviceDesc% = MtkKeys_Install, ACPI\MTKK0001
+%DeviceDesc% = MtkKeys_Install, ACPI\VEN_MTKK&DEV_0001
+
+[MtkKeys_Install.NT]
+CopyFiles = MtkKeys_CopyFiles
+
+[MtkKeys_CopyFiles]
+mtkkeys.sys
+
+[MtkKeys_Install.NT.Services]
+AddService = mtkkeys, 0x00000002, MtkKeys_Service_Inst
+
+[MtkKeys_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %12%\mtkkeys.sys
+
+[Strings]
+MfgName     = "MediaTek"
+DiskName    = "MT6895 Buttons Driver Disk"
+DeviceDesc  = "MediaTek MT6363 Power & Volume Buttons"
+ServiceDesc = "MediaTek MT6363 Buttons HID Miniport"

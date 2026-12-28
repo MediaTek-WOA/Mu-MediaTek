@@ -1,0 +1,44 @@
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = HIDClass
+ClassGuid   = {745a17a0-74d3-11d0-b6fe-00a0c90f57da}
+Provider    = %MfgName%
+DriverVer   = 12/28/2026,1.0.0.0
+
+[DestinationDirs]
+DefaultDestDir = 12
+
+[SourceDisksNames]
+1 = %DiskName%
+
+[SourceDisksFiles]
+syna3907.sys = 1
+
+[Manufacturer]
+%MfgName% = SYNA3907, NTARM64
+
+[SYNA3907.NTARM64]
+%DeviceDesc% = Syna3907_Install, ACPI\SYNA3907
+%DeviceDesc% = Syna3907_Install, ACPI\VEN_SYNA&DEV_3907
+
+[Syna3907_Install.NT]
+CopyFiles = Syna3907_CopyFiles
+
+[Syna3907_CopyFiles]
+syna3907.sys
+
+[Syna3907_Install.NT.Services]
+AddService = syna3907, 0x00000002, Syna3907_Service_Inst
+
+[Syna3907_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %12%\syna3907.sys
+
+[Strings]
+MfgName     = "Synaptics"
+DiskName    = "Synaptics S3907 Touch Driver Disk"
+DeviceDesc  = "Synaptics S3907 SPI Touchscreen"
+ServiceDesc = "Synaptics S3907 TCM-SPI HID Miniport"
