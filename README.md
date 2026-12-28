@@ -12,6 +12,7 @@ Community Project Mu (EDK2) UEFI firmware ports for **MediaTek Dimensity / Helio
 | :--- | :--- | :--- | :--- | :---: | :---: | :--- |
 | Xiaomi | Civi 3 | `yuechu` | MT6895 (Dimensity 8200) | ✅ | ✅ | 8-core SMP, Display, USB xHCI, Battery (live %), Buttons, UFS 3.1 (`SAMSUNG KLUEG8UHGC-B0E1`, 256 GB enumerated), Touch WIP |
 | Redmi | Note 12T Pro | `pearl` | MT6895 (Dimensity 8200-Ultra) | ✅ | 🚧 | Dual-pipe display, ACPI/GICR/GTDT/FADT aligned |
+| Redmi | K50 | `rubens` | MT6895 (Dimensity 8100) | ✅ | ✅ | 2K 60Hz GCE OLED (true-color OVL), 3-cluster DVFS, UFS 3.1 HPB LUN 2, USB xHCI OTG (keyboard/mouse & hotplug), Battery, Buttons |
 
 Want to add your MediaTek device? See the [Porting Guide](#how-to-port-a-new-mediatek-device) below and open a Pull Request!
 

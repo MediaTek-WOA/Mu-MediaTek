@@ -12,6 +12,7 @@
 | :--- | :--- | :--- | :--- | :---: | :---: | :--- |
 | Xiaomi | Civi 3 | `yuechu` | MT6895（天玑 8200） | ✅ | ✅ | 8 核 SMP、显示、USB xHCI、电池（实时电量）、按键、UFS 3.1（已枚举 `SAMSUNG KLUEG8UHGC-B0E1` 256 GB）、触摸适配中 |
 | Redmi | Note 12T Pro | `pearl` | MT6895（天玑 8200-Ultra） | ✅ | 🚧 | 双路显示、ACPI/GICR/GTDT/FADT 已对齐 |
+| Redmi | K50 | `rubens` | MT6895（天玑 8100） | ✅ | ✅ | 2K 60Hz GCE OLED 真彩显示、3 簇 DVFS、UFS 3.1 HPB LUN 2、USB xHCI OTG 键鼠与热插拔、电池、实体按键 |
 
 欢迎适配更多联发科设备！请参考下方[新机型适配指南](#如何适配新的联发科设备)并提交 Pull Request。
 
