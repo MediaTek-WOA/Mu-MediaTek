@@ -71,3 +71,4 @@
   # USB host: MediaTek platform bring-up (MT6375 + SSUSB)
   #
   MT6895Pkg/Drivers/MtkUsbDxe/MtkUsbDxe.inf
+  MediaTekPkg/Drivers/MtkParkingProtocolDxe/MtkParkingProtocolDxe.inf

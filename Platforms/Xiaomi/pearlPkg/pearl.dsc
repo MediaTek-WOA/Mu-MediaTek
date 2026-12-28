@@ -127,7 +127,7 @@
   # Pearl keypad: volume-down on the MT6895 KPD, volume-up/power on MT6363.
   #
   KeypadDeviceLib|pearlPkg/Library/KeypadDeviceLib/KeypadDeviceLib.inf
-  ErrataPatchesLib|pearlPkg/Library/PearlErrataPatchesLib/PearlErrataPatchesLib.inf
+  ErrataPatchesLib|MediaTekPkg/Library/MediaTekErrataPatchesLib/MediaTekErrataPatchesLib.inf
 
   #
   # Add the UEFI Shell to the Boot Manager for UFS/FAT diagnostics.

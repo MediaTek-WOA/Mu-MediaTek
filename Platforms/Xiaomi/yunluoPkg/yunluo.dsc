@@ -46,6 +46,7 @@
 
 [LibraryClasses]
   UefiScsiLib|MdePkg/Library/UefiScsiLib/UefiScsiLib.inf
+  ErrataPatchesLib|MediaTekPkg/Library/MediaTekErrataPatchesLib/MediaTekErrataPatchesLib.inf
   MemoryMapLib|yunluoPkg/Library/MemoryMapLib/MemoryMapLib.inf
   KeypadDeviceLib|yunluoPkg/Library/KeypadDeviceLib/KeypadDeviceLib.inf
   PlatformSecLib|yunluoPkg/Library/PlatformSecLib/PlatformSecLib.inf

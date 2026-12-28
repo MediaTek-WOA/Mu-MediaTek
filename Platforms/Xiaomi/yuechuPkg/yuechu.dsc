@@ -150,7 +150,7 @@
   # yuechu keypad: volume-up on the MT6895 KPD, volume-down/power on MT6363.
   #
   KeypadDeviceLib|yuechuPkg/Library/KeypadDeviceLib/KeypadDeviceLib.inf
-  ErrataPatchesLib|yuechuPkg/Library/YuechuErrataPatchesLib/YuechuErrataPatchesLib.inf
+  ErrataPatchesLib|MediaTekPkg/Library/MediaTekErrataPatchesLib/MediaTekErrataPatchesLib.inf
 
   #
   # Add the UEFI Shell to the Boot Manager for UFS/FAT diagnostics.

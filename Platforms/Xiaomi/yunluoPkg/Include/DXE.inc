@@ -41,6 +41,7 @@
   INF SiliciumPkg/Drivers/KeypadDeviceDxe/KeypadDeviceDxe.inf
   INF SiliciumPkg/Drivers/KeypadDxe/KeypadDxe.inf
 
+  INF MediaTekPkg/Drivers/MtkParkingProtocolDxe/MtkParkingProtocolDxe.inf
   INF MdeModulePkg/Universal/BdsDxe/BdsDxe.inf
 
   INF ShellPkg/Application/Shell/Shell.inf

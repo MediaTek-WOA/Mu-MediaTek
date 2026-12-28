@@ -51,4 +51,5 @@
 
   INF pearlPkg/Drivers/HandoffQuiesceDxe/HandoffQuiesceDxe.inf
 
+  INF MediaTekPkg/Drivers/MtkParkingProtocolDxe/MtkParkingProtocolDxe.inf
   INF MdeModulePkg/Universal/BdsDxe/BdsDxe.inf

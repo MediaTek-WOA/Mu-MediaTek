@@ -150,7 +150,7 @@
   # rubens keypad: volume-down on the MT6895 KPD, volume-up/power on MT6363.
   #
   KeypadDeviceLib|rubensPkg/Library/KeypadDeviceLib/KeypadDeviceLib.inf
-  ErrataPatchesLib|rubensPkg/Library/RubensErrataPatchesLib/RubensErrataPatchesLib.inf
+  ErrataPatchesLib|MediaTekPkg/Library/MediaTekErrataPatchesLib/MediaTekErrataPatchesLib.inf
 
   #
   # Add the UEFI Shell to the Boot Manager for UFS/FAT diagnostics.

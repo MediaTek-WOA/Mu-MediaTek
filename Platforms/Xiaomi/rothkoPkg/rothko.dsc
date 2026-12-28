@@ -38,6 +38,7 @@
 
 [LibraryClasses]
   UefiScsiLib|MdePkg/Library/UefiScsiLib/UefiScsiLib.inf
+  ErrataPatchesLib|MediaTekPkg/Library/MediaTekErrataPatchesLib/MediaTekErrataPatchesLib.inf
   MemoryMapLib|rothkoPkg/Library/MemoryMapLib/MemoryMapLib.inf
   SmBiosTableLib|rothkoPkg/Library/SmBiosTableLib/SmBiosTableLib.inf
   KeypadDeviceLib|rothkoPkg/Library/KeypadDeviceLib/KeypadDeviceLib.inf

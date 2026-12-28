@@ -24,6 +24,7 @@
 
 [Components]
   MediaTekPkg/Drivers/GpioDxe/GpioDxe.inf
+  MediaTekPkg/Drivers/MtkParkingProtocolDxe/MtkParkingProtocolDxe.inf
   MT6989Pkg/Drivers/MtkUfsDxe/MtkUfsDxe.inf {
     <BuildOptions>
       *_*_AARCH64_CC_FLAGS = -DROTHKO_UFS_LOG_HOLD25=1 -DROTHKO_UFS_NOFREQ26=1 -DROTHKO_UFS_SCSI27=1
