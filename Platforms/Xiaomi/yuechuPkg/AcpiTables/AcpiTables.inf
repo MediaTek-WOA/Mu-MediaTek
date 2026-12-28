@@ -29,6 +29,7 @@
   Madt.aslc
   Gtdt.aslc
   Fadt.aslc
+  Pptt.aslc
   Dsdt.asl
 
 [Packages]

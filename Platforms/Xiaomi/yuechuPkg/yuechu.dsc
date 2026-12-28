@@ -106,7 +106,7 @@
   # Boot Manager: wait 30 s so the firmware console can be read before the
   # first boot option (the Windows PE on the ESP) starts.
   #
-  gEfiMdePkgTokenSpaceGuid.PcdPlatformBootTimeOut|30
+  gEfiMdePkgTokenSpaceGuid.PcdPlatformBootTimeOut|3
 
   #
   # Normal boot order. The keypad driver provides Volume Up, so the

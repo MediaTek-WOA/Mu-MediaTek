@@ -1,5 +1,5 @@
 /** @file
-  Pearl MT6363 PMIC SPMI read diagnostic.
+  MT6895 MT6363 PMIC SPMI read diagnostic.
 
   Tries each PMIF SWINF channel with a single-byte SPMI register read of the
   MT6363 TOPSTATUS register (SID 4, address 0x1e).  The valid channel is the
@@ -35,7 +35,7 @@
 #define KPD_BASE           0x1C00E000
 #define KP_MEM1            0x0004
 
-/* Verified on pearl hardware:
+/* Verified on MT6895 hardware:
  *   TOPSTATUS 0x1e idle, 0x16 volume-up (bit3), 0x1c power (bit1)
  *   KP_MEM1  0xffff idle, 0xfdfe volume-down (bit0 clear)
  *   MT6363 answers on SWINF2 and needs the extended-long read command. */
@@ -102,7 +102,7 @@ SpmiReadCandidate (
 
 EFI_STATUS
 EFIAPI
-PearlPmicKeysEntryPoint (
+MtkPmicKeysDiagEntryPoint (
   IN EFI_HANDLE        ImageHandle,
   IN EFI_SYSTEM_TABLE  *SystemTable
   )
@@ -113,7 +113,7 @@ PearlPmicKeysEntryPoint (
   UINTN           Round;
   SPMI_CANDIDATE  *Candidate;
 
-  Print (L"\r\n===== Pearl key debug (SWINF2 + KPD) =====\r\n");
+  Print (L"\r\n===== MT6895 key debug (SWINF2 + KPD) =====\r\n");
   Print (L"down=volume-down up=volume-up pwr=power; power ends the loop\r\n");
   Print (
     L"PMIF INIT_DONE=%08x INF_EN=%08x ARB_EN=%08x CMDISSUE=%08x\r\n",

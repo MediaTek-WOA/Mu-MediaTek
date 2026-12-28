@@ -1,0 +1,157 @@
+/** @file
+  Processor Properties Topology Table (PPTT) for MT6895 (Dimensity 8200).
+
+  Describes the single SoC package, shared 4 MiB L3 cache, and 3 clusters:
+    - Cluster 0: 4x Cortex-A55  (32 KiB L1I + 32 KiB L1D + 128 KiB L2)
+    - Cluster 1: 3x Cortex-A78  (64 KiB L1I + 64 KiB L1D + 256 KiB L2)
+    - Cluster 2: 1x Cortex-A78P (64 KiB L1I + 64 KiB L1D + 512 KiB L2)
+
+  SPDX-License-Identifier: BSD-2-Clause-Patent
+**/
+
+#include <IndustryStandard/Acpi.h>
+#include "AcpiTables.h"
+
+#pragma pack (1)
+
+typedef struct {
+  EFI_ACPI_6_3_PPTT_STRUCTURE_PROCESSOR  Node;
+  UINT32                                 Resources[1];
+} PPTT_NODE_1RES;
+
+typedef struct {
+  EFI_ACPI_6_3_PPTT_STRUCTURE_PROCESSOR  Node;
+  UINT32                                 Resources[2];
+} PPTT_CORE_NODE;
+
+typedef struct {
+  EFI_ACPI_DESCRIPTION_HEADER            Header;
+  EFI_ACPI_6_3_PPTT_STRUCTURE_CACHE      L3Cache;
+  PPTT_NODE_1RES                         Package;
+  EFI_ACPI_6_3_PPTT_STRUCTURE_PROCESSOR  ClusterLittle;
+  EFI_ACPI_6_3_PPTT_STRUCTURE_PROCESSOR  ClusterBig;
+  EFI_ACPI_6_3_PPTT_STRUCTURE_PROCESSOR  ClusterPrime;
+  EFI_ACPI_6_3_PPTT_STRUCTURE_CACHE      A55L2;
+  EFI_ACPI_6_3_PPTT_STRUCTURE_CACHE      A55L1I;
+  EFI_ACPI_6_3_PPTT_STRUCTURE_CACHE      A55L1D;
+  EFI_ACPI_6_3_PPTT_STRUCTURE_CACHE      A78L2;
+  EFI_ACPI_6_3_PPTT_STRUCTURE_CACHE      A78L1I;
+  EFI_ACPI_6_3_PPTT_STRUCTURE_CACHE      A78L1D;
+  EFI_ACPI_6_3_PPTT_STRUCTURE_CACHE      A78PL2;
+  PPTT_CORE_NODE                         Cores[8];
+} MT6895_PPTT_TABLE;
+
+#pragma pack ()
+
+#define PPTT_CACHE_FLAGS  { 1, 1, 1, 1, 1, 1, 1, 0 }
+
+#define PPTT_CACHE(Next, Size, Sets, Assoc, CacheType, Line) { \
+    EFI_ACPI_6_3_PPTT_TYPE_CACHE,                              \
+    sizeof (EFI_ACPI_6_3_PPTT_STRUCTURE_CACHE),                \
+    { 0, 0 },                                                  \
+    PPTT_CACHE_FLAGS,                                          \
+    (Next),                                                    \
+    (Size),                                                    \
+    (Sets),                                                    \
+    (Assoc),                                                   \
+    { 0, 0, (CacheType), 0 },                                  \
+    (Line)                                                     \
+  }
+
+#define PPTT_CORE(Uid, ParentOff, L1IOff, L1DOff) {       \
+    {                                                     \
+      EFI_ACPI_6_3_PPTT_TYPE_PROCESSOR,                   \
+      sizeof (PPTT_CORE_NODE),                            \
+      { 0, 0 },                                           \
+      { 0, 1, 0, 1, 0 }, /* AcpiIdValid | Leaf */         \
+      (ParentOff),                                        \
+      (Uid),                                              \
+      2                                                   \
+    },                                                    \
+    { (L1IOff), (L1DOff) }                                \
+  }
+
+MT6895_PPTT_TABLE Pptt = {
+  ACPI_HEADER (
+    EFI_ACPI_6_3_PROCESSOR_PROPERTIES_TOPOLOGY_TABLE_STRUCTURE_SIGNATURE,
+    MT6895_PPTT_TABLE,
+    EFI_ACPI_6_3_PROCESSOR_PROPERTIES_TOPOLOGY_TABLE_REVISION
+    ),
+
+  /* Shared 4 MiB L3 Cache (16-way, 64B line, unified, WB) */
+  PPTT_CACHE (0, 4 * 1024 * 1024, 4096, 16, 2, 64),
+
+  /* SoC Package */
+  {
+    {
+      EFI_ACPI_6_3_PPTT_TYPE_PROCESSOR,
+      sizeof (PPTT_NODE_1RES),
+      { 0, 0 },
+      { 1, 0, 0, 0, 0 }, /* PhysicalPackage */
+      0,
+      0,
+      1
+    },
+    { OFFSET_OF (MT6895_PPTT_TABLE, L3Cache) }
+  },
+
+  /* Cluster 0: 4x Cortex-A55 */
+  {
+    EFI_ACPI_6_3_PPTT_TYPE_PROCESSOR,
+    sizeof (EFI_ACPI_6_3_PPTT_STRUCTURE_PROCESSOR),
+    { 0, 0 },
+    { 0, 0, 0, 0, 1 }, /* IdenticalImplementation */
+    OFFSET_OF (MT6895_PPTT_TABLE, Package),
+    0,
+    0
+  },
+
+  /* Cluster 1: 3x Cortex-A78 */
+  {
+    EFI_ACPI_6_3_PPTT_TYPE_PROCESSOR,
+    sizeof (EFI_ACPI_6_3_PPTT_STRUCTURE_PROCESSOR),
+    { 0, 0 },
+    { 0, 0, 0, 0, 1 },
+    OFFSET_OF (MT6895_PPTT_TABLE, Package),
+    1,
+    0
+  },
+
+  /* Cluster 2: 1x Cortex-A78 Prime */
+  {
+    EFI_ACPI_6_3_PPTT_TYPE_PROCESSOR,
+    sizeof (EFI_ACPI_6_3_PPTT_STRUCTURE_PROCESSOR),
+    { 0, 0 },
+    { 0, 0, 0, 0, 1 },
+    OFFSET_OF (MT6895_PPTT_TABLE, Package),
+    2,
+    0
+  },
+
+  /* A55 Caches: L2=128KB, L1I=32KB, L1D=32KB */
+  PPTT_CACHE (0, 128 * 1024, 512, 4, 2, 64),
+  PPTT_CACHE (OFFSET_OF (MT6895_PPTT_TABLE, A55L2), 32 * 1024, 128, 4, 1, 64),
+  PPTT_CACHE (OFFSET_OF (MT6895_PPTT_TABLE, A55L2), 32 * 1024, 128, 4, 0, 64),
+
+  /* A78 Caches: L2=256KB, L1I=64KB, L1D=64KB */
+  PPTT_CACHE (0, 256 * 1024, 512, 8, 2, 64),
+  PPTT_CACHE (OFFSET_OF (MT6895_PPTT_TABLE, A78L2), 64 * 1024, 256, 4, 1, 64),
+  PPTT_CACHE (OFFSET_OF (MT6895_PPTT_TABLE, A78L2), 64 * 1024, 256, 4, 0, 64),
+
+  /* A78 Prime L2=512KB */
+  PPTT_CACHE (0, 512 * 1024, 1024, 8, 2, 64),
+
+  /* 8 CPU Cores */
+  {
+    PPTT_CORE (0, OFFSET_OF (MT6895_PPTT_TABLE, ClusterLittle), OFFSET_OF (MT6895_PPTT_TABLE, A55L1I), OFFSET_OF (MT6895_PPTT_TABLE, A55L1D)),
+    PPTT_CORE (1, OFFSET_OF (MT6895_PPTT_TABLE, ClusterLittle), OFFSET_OF (MT6895_PPTT_TABLE, A55L1I), OFFSET_OF (MT6895_PPTT_TABLE, A55L1D)),
+    PPTT_CORE (2, OFFSET_OF (MT6895_PPTT_TABLE, ClusterLittle), OFFSET_OF (MT6895_PPTT_TABLE, A55L1I), OFFSET_OF (MT6895_PPTT_TABLE, A55L1D)),
+    PPTT_CORE (3, OFFSET_OF (MT6895_PPTT_TABLE, ClusterLittle), OFFSET_OF (MT6895_PPTT_TABLE, A55L1I), OFFSET_OF (MT6895_PPTT_TABLE, A55L1D)),
+    PPTT_CORE (4, OFFSET_OF (MT6895_PPTT_TABLE, ClusterBig),    OFFSET_OF (MT6895_PPTT_TABLE, A78L1I), OFFSET_OF (MT6895_PPTT_TABLE, A78L1D)),
+    PPTT_CORE (5, OFFSET_OF (MT6895_PPTT_TABLE, ClusterBig),    OFFSET_OF (MT6895_PPTT_TABLE, A78L1I), OFFSET_OF (MT6895_PPTT_TABLE, A78L1D)),
+    PPTT_CORE (6, OFFSET_OF (MT6895_PPTT_TABLE, ClusterBig),    OFFSET_OF (MT6895_PPTT_TABLE, A78L1I), OFFSET_OF (MT6895_PPTT_TABLE, A78L1D)),
+    PPTT_CORE (7, OFFSET_OF (MT6895_PPTT_TABLE, ClusterPrime),  OFFSET_OF (MT6895_PPTT_TABLE, A78L1I), OFFSET_OF (MT6895_PPTT_TABLE, A78L1D))
+  }
+};
+
+VOID * CONST ReferenceAcpiTable = &Pptt;

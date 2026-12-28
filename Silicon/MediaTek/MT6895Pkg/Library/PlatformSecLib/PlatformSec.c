@@ -74,17 +74,17 @@ AdoptDisplayOverlay ()
   // Locate "Display Reserved" Memory Region
   Status = LocateMemoryRegionByName ("Display Reserved", &FbRegion);
   if (EFI_ERROR (Status) || FbRegion.Address == 0 || FbRegion.Length == 0) {
-    DEBUG ((DEBUG_WARN, "Pearl: \"Display Reserved\" region not found - display stays as-is\n"));
+    DEBUG ((DEBUG_WARN, "MT6895: \"Display Reserved\" region not found - display stays as-is\n"));
     return;
   }
 
   // Adopt both overlay blocks feeding the panel
-  AdoptOverlay (PEARL_OVL0_BASE, FbRegion.Address, FbRegion.Length);
-  AdoptOverlay (PEARL_OVL0_2L_BASE, FbRegion.Address, FbRegion.Length);
+  AdoptOverlay (MT6895_OVL0_BASE, FbRegion.Address, FbRegion.Length);
+  AdoptOverlay (MT6895_OVL0_2L_BASE, FbRegion.Address, FbRegion.Length);
 
   DEBUG ((
     DEBUG_WARN,
-    "Pearl: display overlay adopted (FB 0x%lx, %ld bytes)\n",
+    "MT6895: display overlay adopted (FB 0x%lx, %ld bytes)\n",
     (UINT64)FbRegion.Address,
     FbRegion.Length
     ));

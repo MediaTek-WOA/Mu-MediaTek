@@ -31,6 +31,147 @@
 
 #define GIC_MAX_BANKS   32
 
+// MT6895 mediatek,cpufreq-hw (CSRAM hardware DVFS domains):
+//   Domain 0 (4x A55):       0x0011BC10 (+0xC10 from 0x11B000)
+//   Domain 1 (3x A78):       0x0011BD30 (+0xD30 from 0x11B000)
+//   Domain 2 (1x A78 Prime): 0x0011BE50 (+0xE50 from 0x11B000)
+#define CPUFREQ_LUT_MAX_ENTRIES  32U
+#define CPUFREQ_REG_ENABLE       0x84U
+#define CPUFREQ_REG_PERF_STATE   0x88U
+#define CPUFREQ_REG_HW_STATE     0x8CU
+
+STATIC
+UINTN
+GicBase (
+  IN CHAR8  *Name
+  );
+
+STATIC
+VOID
+BoostCpuFreq (
+  VOID
+  )
+{
+  STATIC CONST UINT32  DomainOffsets[3] = { 0xC10U, 0xD30U, 0xE50U };
+  UINTN                DvfsBase;
+  UINT32               Dom;
+
+  DvfsBase = GicBase ("CPU DVFS");
+  if (DvfsBase == 0) {
+    return;
+  }
+
+  for (Dom = 0; Dom < 3; Dom++) {
+    UINTN   Base     = DvfsBase + DomainOffsets[Dom];
+    UINT32  PrevFreq = 0;
+    UINT32  BestFreq = 0;
+    UINT32  BestIdx  = 0;
+    UINT32  Count    = 0;
+    UINT32  OldIdx;
+    UINT32  Idx;
+
+    for (Idx = 0; Idx < CPUFREQ_LUT_MAX_ENTRIES; Idx++) {
+      UINT32  FreqMhz = MmioRead32 (Base + (Idx * 4U)) & 0xFFFU;
+      if ((FreqMhz == 0) || (FreqMhz == PrevFreq)) {
+        break;
+      }
+
+      if (FreqMhz > BestFreq) {
+        BestFreq = FreqMhz;
+        BestIdx  = Idx;
+      }
+
+      PrevFreq = FreqMhz;
+      Count++;
+    }
+
+    if (Count == 0) {
+      DEBUG ((DEBUG_ERROR, "CPUFREQ: dom%u LUT empty\n", Dom));
+      continue;
+    }
+
+    OldIdx = MmioRead32 (Base + CPUFREQ_REG_PERF_STATE);
+    MmioWrite32 (Base + CPUFREQ_REG_ENABLE, 1U);
+    for (Idx = 0; Idx < 5000; Idx++) {
+      if (MmioRead32 (Base + CPUFREQ_REG_HW_STATE) != 0) {
+        break;
+      }
+      gBS->Stall (1);
+    }
+
+    MmioWrite32 (Base + CPUFREQ_REG_PERF_STATE, BestIdx);
+    DEBUG ((
+      DEBUG_ERROR,
+      "CPUFREQ: dom%u opps=%u old=%u -> idx=%u (%u MHz) hw=%u\n",
+      Dom,
+      Count,
+      OldIdx,
+      BestIdx,
+      BestFreq,
+      MmioRead32 (Base + CPUFREQ_REG_HW_STATE)
+      ));
+  }
+}
+
+// MT6895 PMIF SPMI (SWINF2) to power on MT6368 VTP (3.0V touch AVDD) and VRF18_AIF (1.8V IOVDD)
+#define PMIF_BASE_ADDR           0x1C804000U
+#define PMIF_SWINF2_ACC          0x0880U
+#define PMIF_SWINF2_WDATA        0x0884U
+#define PMIF_SWINF2_VLD_CLR      0x08A4U
+#define PMIF_SWINF2_STA          0x08A8U
+#define PMIF_CMD_EXT_REG_LONG    3U
+#define MT6368_SPMI_SID          5U
+#define MT6368_RG_LDO_VRF18_EN   0x1C15U
+#define MT6368_RG_LDO_VTP_EN     0x1C87U
+
+STATIC
+VOID
+SpmiWriteByte (
+  IN UINT8   Sid,
+  IN UINT16  Addr,
+  IN UINT8   Val
+  )
+{
+  UINT32  St;
+  UINT32  T;
+
+  St = MmioRead32 (PMIF_BASE_ADDR + PMIF_SWINF2_STA);
+  if (((St >> 1) & 0x7U) == 6U) {
+    MmioWrite32 (PMIF_BASE_ADDR + PMIF_SWINF2_VLD_CLR, 1U);
+  }
+
+  for (T = 0; T < 2000; T++) {
+    St = MmioRead32 (PMIF_BASE_ADDR + PMIF_SWINF2_STA);
+    if (((St >> 1) & 0x7U) == 0U) {
+      break;
+    }
+    gBS->Stall (5);
+  }
+
+  if (T == 2000) {
+    return;
+  }
+
+  MmioWrite32 (PMIF_BASE_ADDR + PMIF_SWINF2_WDATA, (UINT32)Val);
+  MmioWrite32 (
+    PMIF_BASE_ADDR + PMIF_SWINF2_ACC,
+    (PMIF_CMD_EXT_REG_LONG << 30) | (1U << 29) | ((UINT32)Sid << 24) | (UINT32)Addr
+    );
+  gBS->Stall (50);
+}
+
+STATIC
+VOID
+EnableTouchPower (
+  VOID
+  )
+{
+  // Turn on MT6368 VTP (3.0V AVDD) and VRF18_AIF (1.8V IOVDD) for Synaptics S3907
+  SpmiWriteByte (MT6368_SPMI_SID, MT6368_RG_LDO_VRF18_EN, 0x01);
+  SpmiWriteByte (MT6368_SPMI_SID, MT6368_RG_LDO_VTP_EN, 0x01);
+  DEBUG ((DEBUG_ERROR, "TOUCHPWR: MT6368 VTP + VRF18_AIF enabled\n"));
+}
+
 STATIC
 UINTN
 GicBase (
@@ -114,6 +255,8 @@ HandoffQuiesceEntryPoint (
   EFI_STATUS Status;
 
   DEBUG ((DEBUG_ERROR, "QUIESCE: running on mpidr=0x%lx\n", ArmReadMpidr ()));
+  BoostCpuFreq ();
+  EnableTouchPower ();
 
   Event  = NULL;
   Status = gBS->CreateEventEx (

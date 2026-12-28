@@ -1,5 +1,5 @@
 /** @file
-  Pearl UFS read/write test application.
+  MT6895 UFS read/write test application.
 
   This application deliberately does not depend on Windows or a BCD.  It
   enumerates every BlockIo handle, reads several LBAs from each medium, then
@@ -152,7 +152,7 @@ WriteRawMarker (
     Bytes[Index] = (UINT8)(0x3C ^ (Index * 5));
   }
 
-  CopyMem (Bytes, "PEARL-UFS-WRITE-MARKER-V3", 25);
+  CopyMem (Bytes, "MT6895-UFS-WRITE-MARKER-V3", 26);
   Bytes[25] = (UINT8)(mRawMarkerLba >> 0);
   Bytes[26] = (UINT8)(mRawMarkerLba >> 8);
   Bytes[27] = (UINT8)(mRawMarkerLba >> 16);
@@ -524,7 +524,7 @@ WriteReport (
   ReportSize = UnicodeSPrint (
                  Report,
                  sizeof (Report),
-                 L"Pearl UFS test\r\n"
+                 L"MT6895 UFS test\r\n"
                  L"BlockIo handles: %u\r\n"
                  L"Block reads pass/fail: %u/%u\r\n"
                  L"File write: %r\r\n"
@@ -593,7 +593,7 @@ WriteReport (
 
 EFI_STATUS
 EFIAPI
-PearlUfsDiagEntryPoint (
+MtkUfsDiagEntryPoint (
   IN EFI_HANDLE        ImageHandle,
   IN EFI_SYSTEM_TABLE  *SystemTable
   )
@@ -609,7 +609,7 @@ PearlUfsDiagEntryPoint (
   CHAR16                           *Text;
   BOOLEAN                          FileTestDone;
 
-  Print (L"\r\n===== Pearl UFS READ/WRITE TEST =====\r\n");
+  Print (L"\r\n===== MT6895 UFS READ/WRITE TEST =====\r\n");
   Print (L"Windows/PE test is disabled; this is a storage-only test.\r\n\r\n");
 
   // The test application is itself the first boot option.  BDS has not
