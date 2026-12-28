@@ -11,10 +11,12 @@
   RothkoHighMemDxe.c
 
 [Packages]
+  rothkoPkg/rothko.dec
   ArmPkg/ArmPkg.dec
   MdePkg/MdePkg.dec
 
 [LibraryClasses]
+  HobLib
   DebugLib
   DxeServicesTableLib
   PcdLib
@@ -24,6 +26,9 @@
 [FixedPcd]
   gArmTokenSpaceGuid.PcdSystemMemoryBase
   gArmTokenSpaceGuid.PcdSystemMemorySize
+
+[Guids]
+  gRothkoReservationsHobGuid
 
 [Protocols]
   gEfiCpuArchProtocolGuid

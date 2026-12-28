@@ -6,7 +6,7 @@
 #include <PiPei.h>
 #include <Library/HobLib.h>
 
-extern UINT64 EFIAPI RothkoGetEntryArg (VOID);
+#include "Reservations.h"
 
 RETURN_STATUS
 EFIAPI
@@ -18,5 +18,5 @@ RothkoPublishDtb (VOID)
     return RETURN_OUT_OF_RESOURCES;
   }
 
-  return RETURN_SUCCESS;
+  return RothkoPublishReservations ();
 }

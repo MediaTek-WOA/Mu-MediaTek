@@ -6,12 +6,15 @@
 #include <Library/MemoryMapHelperLib.h>
 #include <Library/PlatformSecLib.h>
 #include <Library/FrameBufferHandoff.h>
+#include "Reservations.h"
 
 VOID
 PlatformInitialize (VOID)
 {
   EFI_MEMORY_REGION_DESCRIPTOR  Display;
   UINTN                         End;
+
+  RothkoPrepareMemoryMap (RothkoGetEntryArg ());
 
   if (!EFI_ERROR (LocateMemoryRegionByName ("Display Reserved", &Display)) &&
       (Display.Length >= FB_HANDOFF_OFFSET))

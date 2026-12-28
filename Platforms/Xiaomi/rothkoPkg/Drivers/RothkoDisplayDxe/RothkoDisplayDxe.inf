@@ -9,6 +9,8 @@
 [Sources]
   RothkoDisplayDxe.c
   RothkoDisplayBounds.h
+  RothkoGce.c
+  RothkoGce.h
 
 [Packages]
   MdePkg/MdePkg.dec
@@ -20,6 +22,7 @@
   UefiDriverEntryPoint
   UefiBootServicesTableLib
   IoLib
+  TimerLib
   DebugLib
   BaseLib
   BaseMemoryLib
@@ -43,6 +46,7 @@
 
 [Guids]
   gRothkoEntryArgHobGuid
+  gEfiEventReadyToBootGuid
 
 [Depex]
   TRUE

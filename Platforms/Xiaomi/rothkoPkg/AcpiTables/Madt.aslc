@@ -1,0 +1,57 @@
+/** @file
+  GICv3 interrupt controller and CPU interfaces for Xiaomi rothko (MT6989).
+
+  SPDX-License-Identifier: BSD-2-Clause-Patent
+**/
+
+#include <Library/PcdLib.h>
+#include "AcpiTables.h"
+
+#pragma pack (1)
+typedef struct {
+  EFI_ACPI_6_3_MULTIPLE_APIC_DESCRIPTION_TABLE_HEADER  Header;
+  EFI_ACPI_6_3_GIC_STRUCTURE                           Gicc[ROTHKO_CPU_COUNT];
+  EFI_ACPI_6_3_GIC_DISTRIBUTOR_STRUCTURE               Gicd;
+  EFI_ACPI_6_3_GICR_STRUCTURE                          Gicr;
+} ROTHKO_MADT;
+#pragma pack ()
+
+// Use the CPU reg properties, not the unit-addresses: cpu@1 is MPIDR
+// 0x100, cpu@100 is 0x400, and cpu@200 is 0x700. All three PMU partitions
+// use PPI 7; the GIC maintenance interrupt is PPI 9. Both are level high.
+#define ROTHKO_GICC(Uid, Class) {                                \
+    .Type                          = EFI_ACPI_6_3_GIC,          \
+    .Length                        = sizeof (EFI_ACPI_6_3_GIC_STRUCTURE), \
+    .CPUInterfaceNumber            = 0,  /* No GICv2 interface */   \
+    .AcpiProcessorUid              = (Uid),                       \
+    .Flags                         = EFI_ACPI_6_3_GIC_ENABLED,  \
+    .PerformanceInterruptGsiv      = 23,                          \
+    .VGICMaintenanceInterrupt      = 25,                          \
+    .MPIDR                         = (Uid) << 8,                  \
+    .ProcessorPowerEfficiencyClass = (Class)                      \
+  }
+
+ROTHKO_MADT Madt = {
+  .Header.Header = ROTHKO_ACPI_HEADER (
+                     EFI_ACPI_6_3_MULTIPLE_APIC_DESCRIPTION_TABLE_SIGNATURE,
+                     ROTHKO_MADT,
+                     EFI_ACPI_6_3_MULTIPLE_APIC_DESCRIPTION_TABLE_REVISION
+                     ),
+  .Gicc = { ROTHKO_CPUS (ROTHKO_GICC) },
+  .Gicd = {
+    .Type                = EFI_ACPI_6_3_GICD,
+    .Length              = sizeof (EFI_ACPI_6_3_GIC_DISTRIBUTOR_STRUCTURE),
+    .PhysicalBaseAddress = FixedPcdGet64 (PcdGicDistributorBase),
+    .GicVersion          = EFI_ACPI_6_3_GIC_V3
+  },
+  // /interrupt-controller@c400000: one discovery range at 0x0C440000.
+  // Leave GICC.GICRBaseAddress zero; do not assume a per-CPU stride.
+  .Gicr = {
+    .Type                      = EFI_ACPI_6_3_GICR,
+    .Length                    = sizeof (EFI_ACPI_6_3_GICR_STRUCTURE),
+    .DiscoveryRangeBaseAddress = FixedPcdGet64 (PcdGicRedistributorsBase),
+    .DiscoveryRangeLength      = 0x00200000
+  }
+};
+
+VOID * CONST ReferenceAcpiTable = &Madt;

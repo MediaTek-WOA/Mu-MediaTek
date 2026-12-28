@@ -1,0 +1,100 @@
+/** @file
+  Processor and cache topology for Xiaomi rothko (MT6989).
+
+  SPDX-License-Identifier: BSD-2-Clause-Patent
+**/
+
+#include "AcpiTables.h"
+
+#pragma pack (1)
+typedef struct {
+  EFI_ACPI_6_3_PPTT_STRUCTURE_PROCESSOR  Node;
+  UINT32                                L3;
+} ROTHKO_PACKAGE;
+
+typedef struct {
+  EFI_ACPI_6_3_PPTT_STRUCTURE_PROCESSOR  Node;
+  UINT32                                L1I;
+  UINT32                                L1D;
+} ROTHKO_CORE;
+
+typedef struct {
+  EFI_ACPI_6_3_PPTT_STRUCTURE_CACHE  L1I;
+  EFI_ACPI_6_3_PPTT_STRUCTURE_CACHE  L1D;
+  EFI_ACPI_6_3_PPTT_STRUCTURE_CACHE  L2;
+} ROTHKO_CORE_CACHES;
+
+typedef struct {
+  EFI_ACPI_DESCRIPTION_HEADER            Header;
+  ROTHKO_PACKAGE                         Package;
+  EFI_ACPI_6_3_PPTT_STRUCTURE_PROCESSOR  Cluster[3];
+  ROTHKO_CORE                            Core[ROTHKO_CPU_COUNT];
+  ROTHKO_CORE_CACHES                     Cache[ROTHKO_CPU_COUNT];
+  EFI_ACPI_6_3_PPTT_STRUCTURE_CACHE      L3;
+} ROTHKO_PPTT;
+#pragma pack ()
+
+#define PPTT_OFFSET(Field)  OFFSET_OF (ROTHKO_PPTT, Field)
+
+#define PPTT_CLUSTER {                                            \
+    .Type                          = EFI_ACPI_6_3_PPTT_TYPE_PROCESSOR, \
+    .Length                        = sizeof (EFI_ACPI_6_3_PPTT_STRUCTURE_PROCESSOR), \
+    .Flags.IdenticalImplementation = 1,                            \
+    .Parent                        = PPTT_OFFSET (Package)         \
+  }
+
+#define PPTT_CORE(Uid, Class) {                                    \
+    .Node = {                                                      \
+      .Type                       = EFI_ACPI_6_3_PPTT_TYPE_PROCESSOR, \
+      .Length                     = sizeof (ROTHKO_CORE),          \
+      .Flags.AcpiProcessorIdValid = 1,                              \
+      .Flags.NodeIsALeaf          = 1,                              \
+      .Parent                     = PPTT_OFFSET (Cluster[Class]),   \
+      .AcpiProcessorId            = (Uid),                          \
+      .NumberOfPrivateResources   = 2                               \
+    },                                                             \
+    .L1I = PPTT_OFFSET (Cache[Uid].L1I),                            \
+    .L1D = PPTT_OFFSET (Cache[Uid].L1D)                             \
+  }
+
+// The merged DT does not provide cache geometry. Report only the types
+// observed on rothko, leaving size, associativity, sets and policies invalid.
+#define PPTT_CACHE(Kind, Next) {                                    \
+    .Type                 = EFI_ACPI_6_3_PPTT_TYPE_CACHE,           \
+    .Length               = sizeof (EFI_ACPI_6_3_PPTT_STRUCTURE_CACHE), \
+    .Flags.CacheTypeValid = 1,                                      \
+    .NextLevelOfCache     = (Next),                                 \
+    .Attributes.CacheType = EFI_ACPI_6_3_CACHE_ATTRIBUTES_CACHE_TYPE_##Kind \
+  }
+
+// Cortex-A720 and Cortex-X4 have a private unified L2. The single DSU
+// (/dsu-pmu-0) covers all eight cores; its L3 is a package resource.
+#define PPTT_CORE_CACHES(Uid, Class) {                              \
+    .L1I = PPTT_CACHE (INSTRUCTION, PPTT_OFFSET (Cache[Uid].L2)),    \
+    .L1D = PPTT_CACHE (DATA, PPTT_OFFSET (Cache[Uid].L2)),           \
+    .L2  = PPTT_CACHE (UNIFIED, 0)                                  \
+  }
+
+ROTHKO_PPTT Pptt = {
+  .Header = ROTHKO_ACPI_HEADER (
+              EFI_ACPI_6_3_PROCESSOR_PROPERTIES_TOPOLOGY_TABLE_STRUCTURE_SIGNATURE,
+              ROTHKO_PPTT,
+              EFI_ACPI_6_3_PROCESSOR_PROPERTIES_TOPOLOGY_TABLE_REVISION
+              ),
+  .Package = {
+    .Node = {
+      .Type                     = EFI_ACPI_6_3_PPTT_TYPE_PROCESSOR,
+      .Length                   = sizeof (ROTHKO_PACKAGE),
+      .Flags.PhysicalPackage    = 1,
+      .NumberOfPrivateResources = 1
+    },
+    .L3 = PPTT_OFFSET (L3)
+  },
+  // MIDR part 0xD81 on CPU0, 0xD82 on CPU4 and CPU7; three DT domains.
+  .Cluster = { PPTT_CLUSTER, PPTT_CLUSTER, PPTT_CLUSTER },
+  .Core    = { ROTHKO_CPUS (PPTT_CORE) },
+  .Cache   = { ROTHKO_CPUS (PPTT_CORE_CACHES) },
+  .L3      = PPTT_CACHE (UNIFIED, 0)
+};
+
+VOID * CONST ReferenceAcpiTable = &Pptt;

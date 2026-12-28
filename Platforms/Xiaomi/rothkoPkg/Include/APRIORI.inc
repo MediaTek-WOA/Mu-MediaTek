@@ -33,6 +33,7 @@ APRIORI DXE {
   INF MdeModulePkg/Universal/HiiDatabaseDxe/HiiDatabaseDxe.inf
 
   INF rothkoPkg/Drivers/RothkoDisplayDxe/RothkoDisplayDxe.inf
+  INF rothkoPkg/Drivers/RothkoTouchDxe/RothkoTouchDxe.inf
   INF SiliciumPkg/Drivers/KeypadDeviceDxe/KeypadDeviceDxe.inf
   INF SiliciumPkg/Drivers/KeypadDxe/KeypadDxe.inf
 

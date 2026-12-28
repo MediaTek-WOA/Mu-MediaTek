@@ -1,0 +1,25 @@
+/** @file
+  Hardware-reduced FADT for Xiaomi rothko (MT6989).
+
+  SPDX-License-Identifier: BSD-2-Clause-Patent
+**/
+
+#include "AcpiTables.h"
+
+// /psci: arm,psci-1.0, method = "smc". Leave PSCI_USE_HVC clear.
+// No legacy PM or reset registers; AcpiTableDxe supplies the DSDT address.
+EFI_ACPI_6_3_FIXED_ACPI_DESCRIPTION_TABLE Fadt = {
+  .Header = ROTHKO_ACPI_HEADER (
+              EFI_ACPI_6_3_FIXED_ACPI_DESCRIPTION_TABLE_SIGNATURE,
+              EFI_ACPI_6_3_FIXED_ACPI_DESCRIPTION_TABLE,
+              EFI_ACPI_6_3_FIXED_ACPI_DESCRIPTION_TABLE_REVISION
+              ),
+  .PreferredPmProfile = EFI_ACPI_6_3_PM_PROFILE_TABLET,
+  // No platform idle/wake integration for MT6989 in the PE image. Do not
+  // advertise system-wide low-power S0 just because PSCI is available.
+  .Flags              = EFI_ACPI_6_3_HW_REDUCED_ACPI,
+  .ArmBootArch        = EFI_ACPI_6_3_ARM_PSCI_COMPLIANT,
+  .MinorVersion       = EFI_ACPI_6_3_FIXED_ACPI_DESCRIPTION_TABLE_MINOR_REVISION
+};
+
+VOID * CONST ReferenceAcpiTable = &Fadt;

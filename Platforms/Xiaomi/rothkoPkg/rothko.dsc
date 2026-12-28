@@ -55,9 +55,11 @@
   BcfgCommandLib|ShellPkg/Library/UefiShellBcfgCommandLib/UefiShellBcfgCommandLib.inf
 
 [Components]
+  rothkoPkg/AcpiTables/AcpiTables.inf
   rothkoPkg/Drivers/RothkoWatchdogDxe/RothkoWatchdogDxe.inf
   rothkoPkg/Drivers/RothkoTraceDxe/RothkoTrace.inf
   rothkoPkg/Drivers/RothkoDisplayDxe/RothkoDisplayDxe.inf
+  rothkoPkg/Drivers/RothkoTouchDxe/RothkoTouchDxe.inf
   rothkoPkg/Drivers/RothkoHighMemDxe/RothkoHighMemDxe.inf
   MdeModulePkg/Bus/Scsi/ScsiBusDxe/ScsiBusDxe.inf
   rothkoPkg/Drivers/ScsiDiskDxe/ScsiDiskDxe.inf {

@@ -44,8 +44,9 @@ STATIC EFI_MEMORY_REGION_DESCRIPTOR gMemoryDescriptor[] = {
   {"Free 11", 0x8C600000, 0x00140000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK_XN},
   {"Free 12", 0x8EB58000, 0x000A8000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK_XN},
   {"Free 13", 0x90000000, 0x06000000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK_XN},
-  {"Free 14", 0x9B400000, 0x00C00000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK_XN},
-  {"Free 15", 0x9F0A0000, 0x00BCF000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK_XN},
+  // Never lend SSPM AP shared (0x9BEF0000) or MET (0x9F17F000) to the OS.
+  {"Free 14", 0x9B400000, 0x00AF0000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK_XN},
+  {"Free 15", 0x9F0A0000, 0x000DF000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK_XN},
   {"Free 16", 0x9FFFF000, 0x12001000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK_XN},
   {"Free 17", 0xB6F60000, 0x010A0000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK_XN},
   {"Free 18", 0xBAB00000, 0x04900000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK_XN},
@@ -67,6 +68,11 @@ STATIC EFI_MEMORY_REGION_DESCRIPTOR gMemoryDescriptor[] = {
   // and GpioDxe finds this window by the name "Pinctrl". DT node
   // /pinctrl@10005000, reg[0] "gpio" = 0x10005000 + 0x1000.
   //
+  // MT6989 SPI6, pad 1, IOCFG_TM4 and MT6373 via PMIF-P (SID 5).
+  {"Touch SPI6", 0x11016000, 0x1000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"Touch PERICFG", 0x11036000, 0x1000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"Touch IOCFG TM4", 0x11F90000, 0x1000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"Touch PMIF-P", 0x1C014000, 0x1000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
   {"Pinctrl", 0x10005000, 0x1000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
   //
   // [k70u 2026-11-02] SPMI PMIF controller (DT spmi@1cc04000, reg-names "pmif").
@@ -92,6 +98,10 @@ STATIC EFI_MEMORY_REGION_DESCRIPTOR gMemoryDescriptor[] = {
   {"DSI0", 0x1420A000, 0x1000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
   {"Display OVLSYS0", 0x14400000, 0x10000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
   {"Display OVLSYS1", 0x14600000, 0x10000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"MMINFRA AO", 0x1E8FF000, 0x1000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"GCE-D", 0x1E980000, 0x4000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  // Only inspect the MM SMMUv3 global registers, never program stream tables.
+  {"MM SMMU GR0", 0x1EE00000, 0x1000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
   {"MIPI TX0", 0x11E90000, 0x1000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
   //
   // [k70u 2026-11-02] UFS host controller windows, taken from the stock device
@@ -115,12 +125,29 @@ STATIC EFI_MEMORY_REGION_DESCRIPTOR gMemoryDescriptor[] = {
 
 };
 
+// SEC supplies the filtered map before MemoryPeim builds any resource HOBs.
+// DXE instances use the static descriptors for named, fixed device lookups.
+STATIC EFI_MEMORY_REGION_DESCRIPTOR *mSecMap;
+STATIC UINT8 mSecCount = MAX_UINT8;
+
+VOID
+RothkoSetSecMap (IN EFI_MEMORY_REGION_DESCRIPTOR *Map, IN UINT8 Count)
+{
+  mSecMap   = Map;
+  mSecCount = Count;
+}
+
 VOID
 GetMemoryMap (
   OUT EFI_MEMORY_REGION_DESCRIPTOR **MemoryDescriptor,
   OUT UINT8                         *MemoryDescriptorCount
   )
 {
+  if (mSecCount != MAX_UINT8) {
+    *MemoryDescriptor = mSecMap;
+    *MemoryDescriptorCount = mSecCount;
+    return;
+  }
   *MemoryDescriptor = gMemoryDescriptor;
   *MemoryDescriptorCount = (UINT8)ARRAY_SIZE (gMemoryDescriptor);
 }

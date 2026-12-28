@@ -13,6 +13,7 @@
 [Sources]
   PlatformSec.c
   PublishDtb.c
+  Reservations.c
 
 [Sources.AArch64]
   AArch64/PlatformHelper.S
@@ -24,8 +25,13 @@
   SiliciumPkg/SiliciumPkg.dec
 
 [LibraryClasses]
+  BaseLib
+  DebugLib
+  FdtLib
+  MemoryMapLib
   HobLib
   MemoryMapHelperLib
 
 [Guids]
   gRothkoEntryArgHobGuid
+  gRothkoReservationsHobGuid

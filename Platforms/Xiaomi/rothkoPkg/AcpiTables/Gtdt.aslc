@@ -1,0 +1,26 @@
+/** @file
+  Generic timer description for Xiaomi rothko (MT6989).
+
+  SPDX-License-Identifier: BSD-2-Clause-Patent
+**/
+
+#include <Library/PcdLib.h>
+#include "AcpiTables.h"
+
+// /timer: PPIs 13, 14, 11, 10 (GSIVs 29, 30, 27, 26), all level high
+// (flags zero). No memory-mapped timer or virtual EL2 interrupt in the DT.
+EFI_ACPI_6_3_GENERIC_TIMER_DESCRIPTION_TABLE Gtdt = {
+  .Header = ROTHKO_ACPI_HEADER (
+              EFI_ACPI_6_3_GENERIC_TIMER_DESCRIPTION_TABLE_SIGNATURE,
+              EFI_ACPI_6_3_GENERIC_TIMER_DESCRIPTION_TABLE,
+              EFI_ACPI_6_3_GENERIC_TIMER_DESCRIPTION_TABLE_REVISION
+              ),
+  .CntControlBasePhysicalAddress = MAX_UINT64,
+  .SecurePL1TimerGSIV            = FixedPcdGet32 (PcdArmArchTimerSecIntrNum),
+  .NonSecurePL1TimerGSIV         = FixedPcdGet32 (PcdArmArchTimerIntrNum),
+  .VirtualTimerGSIV              = FixedPcdGet32 (PcdArmArchTimerVirtIntrNum),
+  .NonSecurePL2TimerGSIV         = FixedPcdGet32 (PcdArmArchTimerHypIntrNum),
+  .CntReadBasePhysicalAddress    = MAX_UINT64
+};
+
+VOID * CONST ReferenceAcpiTable = &Gtdt;

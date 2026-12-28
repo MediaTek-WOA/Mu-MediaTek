@@ -14,8 +14,12 @@
   IoLib
   UefiBootServicesTableLib
   UefiDriverEntryPoint
+  UefiLib
   SerialPortLib
   PrintLib
+[Guids]
+  gEfiAcpiTableGuid
+  gEfiEventAfterReadyToBootGuid
 [Protocols]
   gEfiPartitionInfoProtocolGuid
   gEfiBlockIoProtocolGuid

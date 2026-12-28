@@ -19,6 +19,9 @@
 #include <Library/UefiBootServicesTableLib.h>
 
 #define ROTHKO_WDT_BASE          0x1C00B000U
+#define ROTHKO_WDT_MODE          0x00000000U
+#define ROTHKO_WDT_MODE_EN       BIT0
+#define ROTHKO_WDT_MODE_KEY      0x22000000U
 #define ROTHKO_WDT_RESTART       0x00000008U
 #define ROTHKO_WDT_RESTART_KEY   0x00001971U
 
@@ -68,6 +71,31 @@ RothkoWdtTick (
   }
 }
 
+// A boot-services timer cannot service the RGU after the handoff. WinPE
+// has no owner for this watchdog. Keep the menu timeout, then use the
+// MT6589-compatible mtk_wdt_stop sequence only on ExitBootServices.
+STATIC
+VOID
+EFIAPI
+RothkoWdtExit (
+  IN EFI_EVENT  Event,
+  IN VOID       *Context
+  )
+{
+  UINT32 Before;
+  UINT32 After;
+
+  mTick = ROTHKO_WDT_FEED_TICKS;
+  Before = MmioRead32 (ROTHKO_WDT_BASE + ROTHKO_WDT_MODE);
+  if ((Before & ROTHKO_WDT_MODE_EN) != 0) {
+    MmioWrite32 (ROTHKO_WDT_BASE + ROTHKO_WDT_MODE,
+                 (Before & ~ROTHKO_WDT_MODE_EN) | ROTHKO_WDT_MODE_KEY);
+  }
+  After = MmioRead32 (ROTHKO_WDT_BASE + ROTHKO_WDT_MODE);
+  DEBUG ((DEBUG_ERROR, "ROTHKO-WDT: EBS mode=%08x -> %08x enabled=%u\n",
+          Before, After, After & ROTHKO_WDT_MODE_EN));
+}
+
 EFI_STATUS
 EFIAPI
 RothkoWatchdogEntry (
@@ -76,6 +104,7 @@ RothkoWatchdogEntry (
   )
 {
   EFI_STATUS  Status;
+  EFI_EVENT   ExitEvent;
   UINT32      Mode;
 
   (VOID)ImageHandle;
@@ -111,6 +140,13 @@ RothkoWatchdogEntry (
     gBS->CloseEvent (mTimerEvent);
     mTimerEvent = NULL;
     return Status;
+  }
+
+  Status = gBS->CreateEvent (EVT_SIGNAL_EXIT_BOOT_SERVICES, TPL_NOTIFY,
+                             RothkoWdtExit, NULL, &ExitEvent);
+  if (EFI_ERROR (Status)) {
+    // Keep the existing UEFI watchdog service alive even if handoff failed.
+    DEBUG ((DEBUG_ERROR, "ROTHKO-WDT: EBS registration failed %r\n", Status));
   }
 
   DEBUG ((DEBUG_ERROR, "ROTHKO-WDT: feeding every %u ms, up to 240 ticks\n",

@@ -11,15 +11,9 @@
        over in x0 (SEC saved it into gRothkoEntryArgHobGuid).
     2. Probes the OVL blocks LK is actually scanning from, reading back the
        real layer address, pitch and colour format instead of assuming them.
-    3. Installs a GOP over the validated layer and mirrors every other active
-       full-size layer so a stale overlay cannot cover new text.
-    4. On a dirty frame: clean to PoC, arm the inherited mutex group(s), then
-       pulse DSI_START 0 -> 1 (vendor mtk_dsi_config_trigger).
-    5. Never writes DSC, MMSYS bypass or crossbar registers: those are LK's
-       configuration and are trusted as-is.
-
-  Every step is read-mostly and failure is reported through DEBUG only, so a
-  wrong register guess degrades to "no update" instead of a hung display.
+    3. Installs GOP on the real stride and removes LK's duplicate overlay.
+    4. Tests autonomous GCE refresh, keeping a CPU fallback through EBS.
+    5. Leaves the DSC, PHY timings and MMSYS routing intact.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/
@@ -44,6 +38,8 @@
 
 #include <Configuration/BootDevices.h>
 #include "RothkoDisplayBounds.h"
+#include "RothkoGce.h"
+#include <Guid/EventGroup.h>
 
 //
 // Bring-up heartbeat.
@@ -135,6 +131,7 @@
 #define OVL_OFFSET(n)      (0x03CU + OVL_LAYER_STRIDE * (n))
 #define OVL_PITCH_MSB(n)   (0x040U + OVL_LAYER_STRIDE * (n))
 #define OVL_PITCH(n)       (0x044U + OVL_LAYER_STRIDE * (n))
+#define OVL_LAYER_CONST_BLD BIT28
 #define OVL_CLIP(n)        (0x04CU + OVL_LAYER_STRIDE * (n))
 #define OVL_RDMA_CTRL(n)   (0x0C0U + OVL_LAYER_STRIDE * (n))
 #define OVL_CLRFMT_EXT     0x2D0U
@@ -174,22 +171,6 @@
 #define MT6989_MUTEX1_MOD0_DSI0   BIT15
 
 //
-// DSI registers (vendor mtk_dsi.c; MT6989 reg_cmdq0_ofs = 0xD00).
-//
-#define DSI0_BASE          0x1420A000U
-#define DSI_START          0x000U
-#define DSI_MODE_CTRL      0x014U   // vendor mtk_dsi.c: DSI_MODE_CTRL 0x14
-#define DSI_INTSTA         0x00CU
-#define DSI_CMD_TYPE1_HS   0x06CU
-#define DSI_CMDQ_SIZE      0x060U
-#define DSI_CMD0           0xD00U
-#define DSI_BUSY           BIT31
-#define DSI_CMDQ_SIZE_MAX  0xFFU
-#define DSI_CMDQ_SIZE_SEL  BIT15
-#define DSI_CMD_HS_HFP_EN  BIT16
-#define DSI_WRITE_MEM_START_CMD  0x002C3909U
-
-//
 // Only the four reg tuples in the standard mt6989-disp-mutex node.
 //
 STATIC CONST UINT32  mMutexBanks[] = {
@@ -218,7 +199,10 @@ STATIC UINTN   mScanoutCount;
 STATIC UINTN   mMutexId;
 STATIC UINT32  mMutexMask;
 STATIC BOOLEAN mRefreshActive;
-STATIC BOOLEAN mDirty;
+STATIC BOOLEAN mGceActive;
+STATIC UINT32  mGceLastCount;
+STATIC UINTN   mGceIdleTicks;
+STATIC BOOLEAN mSingleBuffer;
 STATIC UINTN   mRefreshCount;
 STATIC EFI_EVENT  mRefreshEvent;
 STATIC EFI_EVENT  mExitEvent;
@@ -495,6 +479,7 @@ ProbeScanouts (
   UINTN   Layer;
   UINT32  Base;
   UINT32  SrcCon;
+  UINTN   ActiveLayers = 0;
 
   for (Side = 0; Side < 2; Side++) {
     for (Unit = 0; Unit < OVL_UNIT_COUNT; Unit++) {
@@ -509,6 +494,7 @@ ProbeScanouts (
         continue;
       }
 
+      ActiveLayers += (SrcCon & 1U) + ((SrcCon >> 1) & 1U);
       DumpOvlUnit (Base);
       for (Layer = 0; Layer < OVL_MAX_LAYER; Layer++) {
         UINT64  Address;
@@ -531,12 +517,23 @@ ProbeScanouts (
         // is irrelevant for the boot menu, which is black/white/grey, so leave
         // the LK setting alone.
         //
-        CollectScanout (
+        if (CollectScanout (
           Address,
           Pitch,
           MmioRead32 (Base + OVL_CON (Layer)),
           MmioRead32 (Base + OVL_SRC_SIZE (Layer))
-          );
+          )) {
+          // MT6989 uses bit 28 of the layer pitch register to select constant
+          // alpha blending. The inherited XB24 layer has OVL_CON.AEN set, but
+          // GOP and Windows both expose BGRX, whose reserved byte is not a
+          // reliable alpha channel. Linux selects CONST_BLD for
+          // DRM_MODE_BLEND_PIXEL_NONE, which is the correct XRGB behavior.
+          MmioWrite32 (
+            Base + OVL_PITCH (Layer),
+            MmioRead32 (Base + OVL_PITCH (Layer)) | OVL_LAYER_CONST_BLD
+            );
+          MemoryFence ();
+        }
       }
     }
   }
@@ -565,6 +562,33 @@ ProbeScanouts (
     }
   }
 
+  // Only the observed OVL0_2L layout qualifies for removing a layer. A
+  // different composition keeps the software mirror rather than guessing.
+  mSingleBuffer = (ActiveLayers == 1) && (mScanoutCount == 1);
+  if ((ActiveLayers == 2) && (mScanoutCount == 2) && (mScanouts[0] == mFbBase) &&
+      (mScanouts[1] <= MAX_UINT32) && (mFbBase <= MAX_UINT32)) {
+    Base = OVL_OVLSYS0_BASE;
+    if ((MmioRead32 (Base + OVL_SRC_CON) == (BIT0 | BIT1)) &&
+        (MmioRead32 (Base + OVL_ADDR (0)) == mFbBase) &&
+        (MmioRead32 (Base + OVL_ADDR (1)) == mScanouts[1]) &&
+        (MmioRead32 (Base + OVL_OFFSET (0)) == 0) &&
+        (MmioRead32 (Base + OVL_CLIP (0)) == 0) &&
+        ((MmioRead32 (Base + OVL_RDMA_CTRL (0)) & BIT0) != 0) &&
+        ((MmioRead32 (Base + OVL_DATAPATH_EXT) & 7U) == 0) &&
+        ((MmioRead32 (Base + OVL_PITCH (0)) & OVL_LAYER_CONST_BLD) != 0)) {
+      // L1 otherwise hides every direct OS write to L0 once CPU mirroring
+      // stops. Keep L0's original base/stride, do not rewrite DMA addresses.
+      MmioAnd32 (Base + OVL_SRC_CON, ~BIT1);
+      MemoryFence ();
+      if (MmioRead32 (Base + OVL_SRC_CON) == BIT0) {
+        mScanoutCount = 1;
+        mSingleBuffer = TRUE;
+        DEBUG ((DEBUG_WARN, "ROTHKO: OVL0 L0 only, pitch=%u\n", mScanoutPitch[0]));
+      } else {
+        MmioWrite32 (Base + OVL_SRC_CON, BIT0 | BIT1);
+      }
+    }
+  }
   return mScanoutCount;
 }
 
@@ -739,16 +763,22 @@ Refresh (
   }
 
   //
-  // [k70u-fix 2026-11-02] Submit on every tick, not only after a GOP blt.
-  // The frame buffer console in FrameBufferSerialPortLib draws the UEFI log
-  // straight into the frame buffer, and those writes never go through the
-  // GOP, so a dirty-only refresh keeps showing the last pushed frame and the
-  // log never reaches the panel. The yunluo reference behaves the same way:
-  // the panel keeps being refreshed while the log is written, which is why
-  // its early boot shows the text appearing line by line.
-  //
+  // When the hardware owns DSI, only monitor progress. A half second
+  // without any EOF is enough to fall back before the OS takes control.
+  if (mGceActive) {
+    UINT32 Count = RothkoGceFrames ();
+    if (Count != mGceLastCount) {
+      mGceLastCount = Count;
+      mGceIdleTicks = 0;
+      return;
+    }
+    if ((++mGceIdleTicks < 25) || !RothkoGceStop ()) {
+      return;
+    }
+    mGceActive = FALSE;
+    DEBUG ((DEBUG_WARN, "ROTHKO-GCE: stalled at %u; CPU fallback\n", Count));
+  }
 
-  //
   // Mirror the canonical buffer into any other layer LK left scanning, so a
   // stale full-screen overlay cannot cover the new frame. Each destination is
   // one panel frame; the source and destination may use different strides, so
@@ -804,19 +834,8 @@ Refresh (
   }
 
   //
-  // [k70u 2026-11-02] Every 25 ticks (5 s) report that frames are still going
-  // out, plus the DSI status. Without this the log goes silent after
-  // "refresh enabled" and a stalled push looks identical to a working one.
-  //
+  // Count only successful CPU submissions.
   mRefreshCount++;
-  //
-  // [k70u 2026-11-04] The 5 s "refresh N frames" heartbeat is gone: bring-up is
-  // finished and the line only adds noise to a log that is now read on screen.
-  //
-
-  mDirty = FALSE;
-  mRefreshCount++;
-
   if (mRefreshCount <= 2) {
     DEBUG ((
       DEBUG_WARN,
@@ -830,12 +849,30 @@ Refresh (
 STATIC
 VOID
 EFIAPI
+GiveConsoleToLoader (IN EFI_EVENT Event, IN VOID *Context)
+{
+  volatile FB_HANDOFF *Handoff = Context;
+  Handoff->PstoreOnly = 1;
+  MemoryFence ();
+}
+
+STATIC
+VOID
+EFIAPI
 StopRefresh (
   IN EFI_EVENT  Event,
   IN VOID       *Context
   )
 {
+  // No boot-service calls or allocations here. Keep the validated GCE
+  // thread running. In CPU fallback submit the last direct winload writes.
+  if (!mGceActive) {
+    Refresh (NULL, NULL);
+  }
   mRefreshActive = FALSE;
+  DEBUG ((DEBUG_WARN, "ROTHKO: EBS display gce=%u frames=%u dsi=%08x\n",
+          mGceActive, mGceActive ? RothkoGceFrames () : (UINT32)mRefreshCount,
+          MmioRead32 (DSI0_BASE + DSI_INTSTA)));
 }
 
 STATIC
@@ -1012,7 +1049,6 @@ Blt (
 
     WriteBackDataCacheRange ((VOID *)(UINTN)Start, (UINTN)(End - Start));
     MemoryFence ();
-    mDirty = TRUE;
   }
 
   gBS->RestoreTPL (Tpl);
@@ -1318,8 +1354,7 @@ StartRefresh (
     return Status;
   }
 
-  // [k70u-fix 2026-11-02] 200 ms: fast enough for the log to appear to
-  // scroll, slow enough not to spend the whole boot copying the frame.
+  // 20 ms: CPU frame timer or GCE progress monitor.
   Status = gBS->SetTimer (mRefreshEvent, TimerPeriodic, 200000ULL);
   if (EFI_ERROR (Status)) {
     gBS->CloseEvent (mRefreshEvent);
@@ -1327,6 +1362,16 @@ StartRefresh (
     return Status;
   }
 
+  if (mSingleBuffer) {
+    UINT32 MutexEn[ARRAY_SIZE (mMutexBanks)];
+    UINTN  Count = 0;
+    for (Index = 0; Index < ARRAY_SIZE (mMutexBanks); Index++) {
+      if ((mMutexMask & (1U << Index)) != 0) {
+        MutexEn[Count++] = mMutexBanks[Index] + MUTEX_EN (mMutexId);
+      }
+    }
+    mGceActive = RothkoGceStart (MutexEn, Count);
+  }
   mRefreshActive = TRUE;
   Refresh (NULL, NULL);
   DEBUG ((DEBUG_WARN, "ROTHKO: refresh enabled\n"));
@@ -1472,14 +1517,22 @@ RothkoDisplayEntry (
   if (mScanoutCount != 0)
   {
     FB_HANDOFF  *Handoff;
+    EFI_EVENT   ReadyEvent;
 
     Handoff = (FB_HANDOFF *)(UINTN)(mFbBase + mFbSize - FB_HANDOFF_OFFSET);
     Handoff->Width      = PANEL_WIDTH;
     Handoff->Height     = PANEL_HEIGHT;
     Handoff->PitchBytes = mScanoutPitch[0];
     Handoff->Base       = mFbBase;
+    Handoff->PstoreOnly = 0;
     Handoff->Magic      = FB_HANDOFF_MAGIC;
     MemoryFence ();
+
+    Status = gBS->CreateEventEx (EVT_NOTIFY_SIGNAL, TPL_CALLBACK, GiveConsoleToLoader,
+                     Handoff, &gEfiEventReadyToBootGuid, &ReadyEvent);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_WARN, "ROTHKO: console handoff unavailable: %r\n", Status));
+    }
 
     DEBUG ((
       DEBUG_WARN,
@@ -1537,38 +1590,7 @@ RothkoDisplayEntry (
   }
 
   //
-  // Paint the whole framebuffer flat and mark it dirty.
-  //
-  // Refresh() only submits when mDirty is set, and mDirty is otherwise only
-  // set by a GOP Blt. With the debug console reduced to errors-only, nothing
-  // may ever draw, and then no frame would be pushed at all -- the panel would
-  // stay on LK's logo and the display path would look broken when it is not.
-  //
-  // This fill is the one signal that does not depend on any console: if the
-  // panel turns dark blue, the OVL -> DSC -> DSI push works; if it stays at
-  // the logo, the push never reaches the panel.
-  //
-  {
-    UINT32  *Row;
-    UINTN   Y;
-    UINTN   X;
-    UINTN   Pitch;
-
-    Pitch = mInfo.PixelsPerScanLine;
-    for (Y = 0; Y < PANEL_HEIGHT; Y++) {
-      Row = (UINT32 *)(UINTN)(mFbBase + (UINT64)Y * Pitch * sizeof (UINT32));
-      for (X = 0; X < PANEL_WIDTH; X++) {
-        Row[X] = 0xFF000000U;   // [k70u] opaque black, was 0xFF102030 diagnostic blue
-      }
-    }
-
-    WriteBackDataCacheRange (
-      (VOID *)(UINTN)mFbBase,
-      (UINTN)Pitch * PANEL_HEIGHT * sizeof (UINT32)
-      );
-    mDirty = TRUE;
-  }
-
+  // The validated scanouts were cleared before GOP installation.
   Status = StartRefresh ();
   if (EFI_ERROR (Status)) {
     //

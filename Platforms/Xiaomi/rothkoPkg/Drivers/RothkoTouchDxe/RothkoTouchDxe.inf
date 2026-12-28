@@ -1,0 +1,39 @@
+## SPDX-License-Identifier: BSD-2-Clause-Patent
+[Defines]
+  INF_VERSION = 0x0001001A
+  BASE_NAME = RothkoTouchDxe
+  FILE_GUID = 34A10A83-2943-46EB-A509-D113806F7787
+  MODULE_TYPE = DXE_DRIVER
+  VERSION_STRING = 1.0
+  ENTRY_POINT = RothkoTouchEntry
+
+[Sources]
+  RothkoTouchDxe.c
+  rt_core.h
+
+[Packages]
+  MdePkg/MdePkg.dec
+  SiliciumPkg/SiliciumPkg.dec
+  rothkoPkg/rothko.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  MemoryMapHelperLib
+  BaseLib
+  BaseMemoryLib
+  TimerLib
+  FdtLib
+  DebugLib
+  HobLib
+  IoLib
+
+[Protocols]
+  gEfiAbsolutePointerProtocolGuid
+  gEfiDevicePathProtocolGuid
+
+[Guids]
+  gRothkoEntryArgHobGuid
+
+[Depex]
+  TRUE

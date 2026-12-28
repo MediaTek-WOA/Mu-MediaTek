@@ -22,6 +22,7 @@ typedef struct {
   UINT32                Height;
   UINT32                PitchBytes;
   EFI_PHYSICAL_ADDRESS  Base;
+  UINT32                PstoreOnly;  // Loader owns all visible pixels.
 } FB_HANDOFF;
 
 #endif /* _FRAME_BUFFER_HANDOFF_H_ */

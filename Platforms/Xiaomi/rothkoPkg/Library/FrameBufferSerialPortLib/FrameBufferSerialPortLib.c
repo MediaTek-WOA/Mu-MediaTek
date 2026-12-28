@@ -468,6 +468,13 @@ SerialPortWrite (
     return 0;
   }
 
+  // BDS, winload and EBS diagnostics must not erase the OS boot screen.
+  CONST volatile FB_HANDOFF *Handoff = (CONST volatile FB_HANDOFF *)(UINTN)
+                                        (FbBase + FbLength - FB_HANDOFF_OFFSET);
+  if ((Handoff->Magic == FB_HANDOFF_MAGIC) && (Handoff->PstoreOnly != 0)) {
+    return NumberOfBytes;
+  }
+
   // Use the Geometry of the Frame Buffer that is really scanned out
   LoadGeometry (FbBase, FbLength);
 

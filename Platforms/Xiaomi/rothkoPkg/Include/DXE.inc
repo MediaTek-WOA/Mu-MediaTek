@@ -37,6 +37,7 @@
   INF rothkoPkg/Drivers/ScsiDiskDxe/ScsiDiskDxe.inf
 
   INF rothkoPkg/Drivers/RothkoDisplayDxe/RothkoDisplayDxe.inf
+  INF rothkoPkg/Drivers/RothkoTouchDxe/RothkoTouchDxe.inf
   INF SiliciumPkg/Drivers/KeypadDeviceDxe/KeypadDeviceDxe.inf
   INF SiliciumPkg/Drivers/KeypadDxe/KeypadDxe.inf
 
