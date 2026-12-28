@@ -484,7 +484,7 @@ static ULONG MtkUfsFindAdapter(
     ConfigInfo->Master                      = TRUE;
     ConfigInfo->NeedPhysicalAddresses       = TRUE;
     ConfigInfo->Dma32BitAddresses           = TRUE;
-    ConfigInfo->Dma64BitAddresses           = 0;
+    ConfigInfo->Dma64BitAddresses           = SCSI_DMA64_MINIPORT_FULL64BIT_SUPPORTED;
     ConfigInfo->AutoRequestSense            = TRUE;
     ConfigInfo->TaggedQueuing               = TRUE;
     ConfigInfo->MultipleRequestPerLu        = TRUE;
@@ -688,15 +688,6 @@ static BOOLEAN MtkUfsStartIo(PVOID HwDeviceExtension, PSCSI_REQUEST_BLOCK Srb)
 
     g_ufs_start_cnt++;
     g_ufs_last_op = Srb->Cdb[0];
-
-    /* Temporarily return NOT_READY/ERROR for READ(10/16) to isolate 0x50 vs READ CAPACITY */
-    if (Srb->Cdb[0] == 0x28u || Srb->Cdb[0] == 0x88u) {
-        Srb->ScsiStatus = SCSISTAT_GOOD;
-        Srb->SrbStatus  = SRB_STATUS_ERROR;
-        g_ufs_last_st   = SRB_STATUS_ERROR;
-        StorPortNotification(RequestComplete, ext, Srb);
-        return TRUE;
-    }
 
     /* Handle REPORT LUNS (0xA0) locally so Windows only ever sees mapped LUN 2 as LUN 0 */
     if (Srb->Cdb[0] == 0xA0u && Srb->DataBuffer && Srb->DataTransferLength >= 16) {
