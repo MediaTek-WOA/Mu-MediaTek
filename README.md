@@ -1,3 +1,5 @@
+**English** | [简体中文](README.zh-CN.md)
+
 # Mu-MediaTek
 
 Community Project Mu (EDK2) UEFI firmware ports for **MediaTek Dimensity / Helio** ARM64 devices under **[MediaTek-WOA](https://github.com/MediaTek-WOA)**.
@@ -8,7 +10,7 @@ Community Project Mu (EDK2) UEFI firmware ports for **MediaTek Dimensity / Helio
 
 | Brand | Device | Codename | SoC | UEFI | Windows Boot | Notes |
 | :--- | :--- | :--- | :--- | :---: | :---: | :--- |
-| Xiaomi | Civi 3 | `yuechu` | MT6895 (Dimensity 8200) | ✅ | ✅ | 8-core SMP, Display, USB xHCI, Battery (live %), Keys & Touch/UFS WIP |
+| Xiaomi | Civi 3 | `yuechu` | MT6895 (Dimensity 8200) | ✅ | ✅ | 8-core SMP, Display, USB xHCI, Battery (live %), Buttons, UFS 3.1 (`SAMSUNG KLUEG8UHGC-B0E1`, 256 GB enumerated), Touch WIP |
 | Redmi | Note 12T Pro | `pearl` | MT6895 (Dimensity 8200-Ultra) | ✅ | 🚧 | Dual-pipe display, ACPI/GICR/GTDT/FADT aligned |
 
 Want to add your MediaTek device? See the [Porting Guide](#how-to-port-a-new-mediatek-device) below and open a Pull Request!
@@ -18,10 +20,16 @@ Want to add your MediaTek device? See the [Porting Guide](#how-to-port-a-new-med
 ```text
 Silicon/MediaTek/<SoC>Pkg/      # Shared SoC drivers, memory/register headers, ACPI helpers
 Platforms/<Vendor>/<Device>Pkg/ # Per-device DSC/FDF, MemoryMapLib, AcpiTables (DSDT/MADT/PPTT/GTDT/FADT)
+WindowsDrivers/MT6895/          # Windows 11 ARM64 native kernel drivers (ufs, bat, keys, syna3907)
+docs/                           # Architecture & protection documentation
 ```
 
-- **UEFI Firmware:** [`MediaTek-WOA/Mu-MediaTek`](https://github.com/MediaTek-WOA/Mu-MediaTek) (this repository)
-- **Windows Drivers / LK Tools:** Keep hardware drivers and LK patching tools cleanly separated from the UEFI tree when contributing.
+## Documentation
+
+- [UFS Dual-Layer Protection Design](docs/UFS_PROTECTION.md) ([简体中文](docs/UFS_PROTECTION.zh-CN.md))
+- [Status](Status.md)
+- [Building](Building.md)
+- [Project Silicium Guides](https://github.com/Project-Silicium/Guides/blob/main/README.md)
 
 ## How to Port a New MediaTek Device
 
@@ -47,13 +55,6 @@ Platforms/<Vendor>/<Device>Pkg/ # Per-device DSC/FDF, MemoryMapLib, AcpiTables (
 5. **Submit a Pull Request**
    - Include device codename, SoC, what works (UEFI / GOP / USB / UFS / Windows / Linux), and serial or photo test results.
    - **Do not commit** private signing keys, firmware dumps, or compiled binaries.
-
-## Resources
-
-- [Status](Status.md)
-- [Building](Building.md)
-- [Project Silicium Guides](https://github.com/Project-Silicium/Guides/blob/main/README.md)
-- [MediaTek-WOA Organization](https://github.com/MediaTek-WOA)
 
 ## Credits
 
