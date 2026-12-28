@@ -996,8 +996,9 @@ UfsPassThruDriverBindingStart (
       continue;
     }
 
-    if (UnitDescriptor.LunEn == 0x1) {
-      DEBUG ((DEBUG_INFO, "UFS LUN %X is enabled\n", Index));
+    // UFS 3.1 HPB: bLUEnable == 0x1 (normal) or 0x2 (HPB-enabled LUN).
+    if ((UnitDescriptor.LunEn == 0x1) || (UnitDescriptor.LunEn == 0x2)) {
+      DEBUG ((DEBUG_INFO, "UFS LUN %X is enabled (LunEn=0x%x)\n", Index, UnitDescriptor.LunEn));
       Private->Luns.BitMask |= (BIT0 << Index);
     }
   }
