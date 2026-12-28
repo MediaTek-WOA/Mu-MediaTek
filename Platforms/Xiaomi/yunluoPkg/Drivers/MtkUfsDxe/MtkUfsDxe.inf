@@ -30,6 +30,9 @@
   UefiDriverEntryPoint
   UefiLib
 
+[Guids]
+  gEfiEventExitBootServicesGuid
+
 [Protocols]
   gEdkiiUfsHostControllerProtocolGuid ## PRODUCES
   gEdkiiUfsHcPlatformProtocolGuid     ## PRODUCES

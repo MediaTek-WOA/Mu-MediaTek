@@ -30,9 +30,9 @@
   gSiliciumPkgTokenSpaceGuid.PcdFrameBufferWidth|1200
   gSiliciumPkgTokenSpaceGuid.PcdFrameBufferHeight|2000
   gSiliciumPkgTokenSpaceGuid.PcdFrameBufferColorDepth|32
-  gYunluoTokenSpaceGuid.PcdFrameBufferStride|2048
+  gYunluoTokenSpaceGuid.PcdFrameBufferStride|1200
   gYunluoTokenSpaceGuid.PcdFrameBufferRotation|180
-  gYunluoTokenSpaceGuid.PcdFrameBufferPixelFormat|0
+  gYunluoTokenSpaceGuid.PcdFrameBufferPixelFormat|1
   gYunluoTokenSpaceGuid.PcdFrameBufferOpaqueAlpha|TRUE
   gYunluoTokenSpaceGuid.PcdFrameBufferWriteBack|TRUE
 
@@ -60,6 +60,12 @@
   HandleParsingLib|ShellPkg/Library/UefiHandleParsingLib/UefiHandleParsingLib.inf
   OrderedCollectionLib|MdePkg/Library/BaseOrderedCollectionRedBlackTreeLib/BaseOrderedCollectionRedBlackTreeLib.inf
   BcfgCommandLib|ShellPkg/Library/UefiShellBcfgCommandLib/UefiShellBcfgCommandLib.inf
+
+!if $(TARGET) == DEBUG
+[LibraryClasses.common.DXE_RUNTIME_DRIVER]
+  # Runtime services must stop drawing to the physical framebuffer at EBS.
+  DebugLib|MdePkg/Library/DxeRuntimeDebugLibSerialPort/DxeRuntimeDebugLibSerialPort.inf
+!endif
 
 [Components]
   yunluoPkg/Drivers/YunluoDisplayInitDxe/YunluoDisplayInitDxe.inf

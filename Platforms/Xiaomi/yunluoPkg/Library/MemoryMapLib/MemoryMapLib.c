@@ -1,7 +1,7 @@
 #include <Library/MemoryMapLib.h>
 
 // 6 GiB MT6789 Redmi Pad map from the verified yunluo platform table.
-// Current FD, stack and DXE heap addresses are reserved before DRAM allocation.
+// LK hands off the FDT at 0x47C80000. Keep the firmware arena below it.
 STATIC EFI_MEMORY_REGION_DESCRIPTOR mMemoryMap[] = {
   // Name, Address, Length, HobOption, ResourceType, ResourceAttribute, MemoryType, ArmAttribute
 
@@ -29,14 +29,17 @@ STATIC EFI_MEMORY_REGION_DESCRIPTOR mMemoryMap[] = {
   {"UEFI FD",            0x42000000, 0x00200000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
   {"UEFI Stack",         0x42200000, 0x00040000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
   {"UEFI Vectors",       0x42240000, 0x00010000, AddMem, SYS_MEM, SYS_MEM_CAP, BsCode, WRITE_BACK},
-  {"DXE Heap",           0x42280000, 0x03C00000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK},
+  {"DXE Heap",           0x42250000, 0x05A30000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK},
   {"LK DTB",             0x47C80000, 0x00400000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
   {"Res kinfo-pstore",   0x48080000, 0x00100000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
   {"DDR 0x48180000",     0x48180000, 0x00080000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK},
   {"BL31",               0x48200000, 0x00200000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
   {"DDR 0x48400000",     0x48400000, 0x00001000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK},
   {"Res crypto",         0x48401000, 0x00001000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
-  {"DDR 0x48402000",     0x48402000, 0x07BAE000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK},
+  {"DDR 0x48402000",     0x48402000, 0x000FE000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK},
+  {"pl-drambuf",         0x48500000, 0x00100000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"pl-boottag",         0x48600000, 0x00100000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x48700000",     0x48700000, 0x08000000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK},
   {"Res aee_lk",         0x50700000, 0x00800000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
   {"DDR 0x50F00000",     0x50F00000, 0x16000000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK},
   // LK hands the incoming boot ramdisk to the firmware at mb_ramdisk.
@@ -59,15 +62,17 @@ STATIC EFI_MEMORY_REGION_DESCRIPTOR mMemoryMap[] = {
   {"DDR 0x9FFF0000",     0x9FFF0000, 0x1F010000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK},
   {"WIFI",               0xBF000000, 0x00600000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
   {"DDR 0xBF600000",     0xBF600000, 0x00400000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK},
-  {"SCP/ATF",            0xBFA00000, 0x00600000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  // The 2+4 GiB rank layout places the first DRAMC page at 0xBFFFF000.
+  {"SCP/ATF/DRAMC",      0xBFA00000, 0x00600000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
   {"DDR 0xC0000000",     0xC0000000, 0x3E000000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK},
   {"Res dfdmcu",         0xFE000000, 0x00100000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
   {"DDR 0xFE100000",     0xFE100000, 0x001C3000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK},
   {"Display Reserved",   0xFE2C3000, 0x01D3C000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_THROUGH_XN},
   {"DDR 0xFFFFF000",     0xFFFFF000, 0x40000000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK},
-  // DRAMC rank-0 repair page, reserved by mainline as dramc-rk0@13ffff000.
+  // Also protect the alternate rank boundary from mt8781-yunluo.dts.
   {"Res dramc-rk0",      0x13FFFF000, 0x00001000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
   {"DDR 0x140000000",    0x140000000, 0x7E000000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK},
+  // Includes security_tee_ree, security_tee_log and dramc-rk1 at 0x1BFFFF000.
   {"Top guard 6G",       0x1BE000000, 0x02000000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK}
 };
 

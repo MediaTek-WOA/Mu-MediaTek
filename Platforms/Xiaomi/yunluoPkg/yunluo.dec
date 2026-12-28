@@ -16,8 +16,8 @@
   gYunluoTokenSpaceGuid = { 0xBC166D30, 0xED23, 0x408A, { 0xB4, 0x72, 0x13, 0x13, 0x9D, 0x31, 0x62, 0x86 } }
 
 [PcdsFixedAtBuild]
-  gYunluoTokenSpaceGuid.PcdFrameBufferStride|2048|UINT32|0x00000001
-  gYunluoTokenSpaceGuid.PcdFrameBufferPixelFormat|0|UINT8|0x00000002
+  gYunluoTokenSpaceGuid.PcdFrameBufferStride|1200|UINT32|0x00000001
+  gYunluoTokenSpaceGuid.PcdFrameBufferPixelFormat|1|UINT8|0x00000002
   gYunluoTokenSpaceGuid.PcdFrameBufferOpaqueAlpha|TRUE|BOOLEAN|0x00000003
   gYunluoTokenSpaceGuid.PcdFrameBufferWriteBack|TRUE|BOOLEAN|0x00000004
   gYunluoTokenSpaceGuid.PcdFrameBufferRotation|180|UINT32|0x00000005

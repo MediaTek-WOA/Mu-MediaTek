@@ -25,6 +25,7 @@
 
 [FixedPcd]
   gYunluoTokenSpaceGuid.PcdFrameBufferStride
+  gYunluoTokenSpaceGuid.PcdFrameBufferPixelFormat
   gYunluoTokenSpaceGuid.PcdFrameBufferRotation
   gSiliciumPkgTokenSpaceGuid.PcdFrameBufferWidth
   gSiliciumPkgTokenSpaceGuid.PcdFrameBufferHeight

@@ -7,6 +7,7 @@
 
 #include <Uefi.h>
 #include <PiDxe.h>
+#include <Guid/EventGroup.h>
 #include <Protocol/DevicePath.h>
 #include <Protocol/UfsHostController.h>
 #include <Protocol/UfsHostControllerPlatform.h>
@@ -968,11 +969,61 @@ MtkUfsClearHciErrors (
   MmioWrite32 (YUNLUO_UFS_HCI_BASE + 0x20, BIT2);
 }
 
+/* End firmware DMA before BootServices memory becomes owned by Windows.
+ * Keep HCE and the existing PHY/link/clock state for the native miniport.
+ * Only drained, stopped rings are detached; no device reset or rate change.
+ */
+STATIC
+VOID
+EFIAPI
+MtkUfsExitBootServices (
+  IN EFI_EVENT Event,
+  IN VOID *Context
+  )
+{
+  UINTN Wait;
+  UINT32 TransferDoorbell;
+  UINT32 TaskDoorbell;
+
+  for (Wait = 0; Wait < 10000; Wait++) {
+    TransferDoorbell = MmioRead32 (YUNLUO_UFS_HCI_BASE + UFS_HC_UTRLDBR_OFFSET);
+    TaskDoorbell = MmioRead32 (YUNLUO_UFS_HCI_BASE + UFS_HC_UTMRLDBR_OFFSET);
+    if ((TransferDoorbell | TaskDoorbell) == 0) {
+      break;
+    }
+    MicroSecondDelay (10);
+  }
+
+  MmioWrite32 (YUNLUO_UFS_HCI_BASE + UFS_HC_IE_OFFSET, 0);
+  MmioWrite32 (YUNLUO_UFS_HCI_BASE + UFS_HC_UTRLRSR_OFFSET, 0);
+  MmioWrite32 (YUNLUO_UFS_HCI_BASE + UFS_HC_UTMRLRSR_OFFSET, 0);
+  MemoryFence ();
+
+  TransferDoorbell = MmioRead32 (YUNLUO_UFS_HCI_BASE + UFS_HC_UTRLDBR_OFFSET);
+  TaskDoorbell = MmioRead32 (YUNLUO_UFS_HCI_BASE + UFS_HC_UTMRLDBR_OFFSET);
+  if (((TransferDoorbell | TaskDoorbell) != 0) ||
+      ((MmioRead32 (YUNLUO_UFS_HCI_BASE + UFS_HC_UTRLRSR_OFFSET) & BIT0) != 0) ||
+      ((MmioRead32 (YUNLUO_UFS_HCI_BASE + UFS_HC_UTMRLRSR_OFFSET) & BIT0) != 0)) {
+    DEBUG ((DEBUG_ERROR, "UFS handoff: outstanding DMA; TR=%x TM=%x, ring addresses retained\n",
+            TransferDoorbell, TaskDoorbell));
+    return;
+  }
+
+  MmioWrite32 (YUNLUO_UFS_HCI_BASE + UFS_HC_IS_OFFSET, 0xFFFFFFFF);
+  MmioWrite32 (YUNLUO_UFS_HCI_BASE + UFS_HC_UTRLBA_OFFSET, 0);
+  MmioWrite32 (YUNLUO_UFS_HCI_BASE + UFS_HC_UTRLBAU_OFFSET, 0);
+  MmioWrite32 (YUNLUO_UFS_HCI_BASE + UFS_HC_UTMRLBA_OFFSET, 0);
+  MmioWrite32 (YUNLUO_UFS_HCI_BASE + UFS_HC_UTMRLBAU_OFFSET, 0);
+  MemoryFence ();
+  DEBUG ((DEBUG_INFO, "UFS handoff: drained DMA, HCE/link/clock preserved\n"));
+}
 
 EFI_STATUS EFIAPI MtkUfsEntryPoint (IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *SystemTable)
 {
   EFI_STATUS Status;
   EFI_HANDLE Handle;
+  EFI_EVENT  ExitEvent;
+
   mPrivate = AllocateZeroPool (sizeof (*mPrivate));
   if (mPrivate == NULL) return EFI_OUT_OF_RESOURCES;
   mPrivate->Signature = UFS_HC_PRIVATE_SIGNATURE;
@@ -989,6 +1040,13 @@ EFI_STATUS EFIAPI MtkUfsEntryPoint (IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TAB
   mPrivate->Platform.Callback = MtkUfsCallback;
   mPrivate->Platform.RefClkFreq = EdkiiUfsCardRefClkFreqObsolete;
   mPrivate->Platform.SkipLinkStartup = FALSE;
+  Status = gBS->CreateEventEx (EVT_NOTIFY_SIGNAL, TPL_NOTIFY, MtkUfsExitBootServices,
+                               NULL, &gEfiEventExitBootServicesGuid, &ExitEvent);
+  if (EFI_ERROR (Status)) {
+    FreePool (mPrivate);
+    return Status;
+  }
+
   MtkUfsPhyPowerOn ();
   MtkUfsResetAndEnable ();
   SetMem (&mPrivate->DevicePath, sizeof (mPrivate->DevicePath), 0);
@@ -1007,6 +1065,7 @@ EFI_STATUS EFIAPI MtkUfsEntryPoint (IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TAB
           NULL);
   if (EFI_ERROR (Status)) {
     MtkUfsStatusText (L"\r\nUFS HC install failed\r\n");
+    gBS->CloseEvent (ExitEvent);
     FreePool (mPrivate);
     return Status;
   }
