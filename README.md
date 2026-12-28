@@ -12,7 +12,7 @@ Community Project Mu (EDK2) UEFI firmware ports for **MediaTek Dimensity / Helio
 | :--- | :--- | :--- | :--- | :---: | :---: | :--- |
 | Xiaomi | Civi 3 | `yuechu` | MT6895 (Dimensity 8200) | ✅ | ✅ | 8-core SMP, Display, USB xHCI, Battery (live %), Buttons, UFS 3.1 (`SAMSUNG KLUEG8UHGC-B0E1`, 256 GB enumerated), Touch WIP |
 | Redmi | Note 12T Pro | `pearl` | MT6895 (Dimensity 8200-Ultra) | ✅ | 🚧 | Dual-pipe display, ACPI/GICR/GTDT/FADT aligned |
-| Redmi | K50 | `rubens` | MT6895 (Dimensity 8100) | ✅ | ✅ | 2K 60Hz GCE OLED (true-color OVL), 3-cluster DVFS, UFS 3.1 HPB LUN 2, USB xHCI OTG (keyboard/mouse & hotplug), Battery, Buttons |
+| Redmi | K50 | `rubens` | MT6895 (Dimensity 8100) | ✅ | ✅ | 2K 60Hz GCE OLED (true-color OVL), 3-cluster DVFS, UFS 3.1 HPB LUN 2, ST FingerTip S 5-point touch, USB 2.0 HS/FS/LS OTG (U-disk, keyboard/mouse & hotplug), Battery, Buttons (1 core under GZ) |
 | Redmi | K70 Ultra | `rothko` | MT6989 (Dimensity 9300) | ✅ | ✅ | Windows boots: all 8 cores working under noGZ (HYP disabled); with GZ, 1 core works and the other 7 are unavailable. GT9916 touch driver and WinPE diagnostics added, pending hardware verification |
 | Redmi | Pad | `yunluo` | MT6789 (Helio G99) | ✅ | ✅ | 2000×1200 display lit; one core verified in WinPE; UFS working |
 
