@@ -274,7 +274,6 @@ DECLSPEC_IMPORT PSTOR_SCATTER_GATHER_LIST StorPortGetScatterGatherList(PVOID HwD
 DECLSPEC_IMPORT VOID  StorPortNotification(SCSI_NOTIFICATION_TYPE NotificationType, PVOID HwDeviceExtension, ...);
 DECLSPEC_IMPORT VOID  StorPortStallExecution(ULONG Delay);
 DECLSPEC_IMPORT VOID  StorPortPause(PVOID HwDeviceExtension, ULONG TimeOut);
-DECLSPEC_IMPORT BOOLEAN MmIsAddressValid(PVOID VirtualAddress);
 
 /* ---- UFSHCI 3.1 Register & Descriptor Definitions ---- */
 
@@ -607,15 +606,14 @@ static void MtkUfsFinishSrb(MTKUFS_DEV_EXT *ext, PSCSI_REQUEST_BLOCK srb)
                 srb->DataTransferLength -= resid;
             }
             /* Copy out from non-cached bounce buffer if used (100% cache-coherent for _CCA=0) */
-            if (ext->ActiveUseBounce && (srb->SrbFlags & SRB_FLAGS_DATA_IN) &&
-                srb->DataBuffer && srb->DataTransferLength > 0 && srb->DataTransferLength <= sizeof(ext->Dma->bounce) &&
-                MmIsAddressValid(srb->DataBuffer))
-            {
-                copy_mem(srb->DataBuffer, ext->Dma->bounce, srb->DataTransferLength);
-            }
-            /* Cache LUN 2 total LBA count from READ CAPACITY(10/16) for Backup GPT guard */
-            if (ext->ActiveUseBounce || (srb->DataBuffer && MmIsAddressValid(srb->DataBuffer))) {
-                const uint8_t *db = ext->ActiveUseBounce ? ext->Dma->bounce : (const uint8_t *)srb->DataBuffer;
+            if (ext->ActiveUseBounce) {
+                const uint8_t *db = ext->Dma->bounce;
+                if ((srb->SrbFlags & SRB_FLAGS_DATA_IN) &&
+                    srb->DataBuffer && srb->DataTransferLength > 0 &&
+                    srb->DataTransferLength <= sizeof(ext->Dma->bounce))
+                {
+                    copy_mem(srb->DataBuffer, db, srb->DataTransferLength);
+                }
                 uint8_t op = srb->Cdb[0];
                 if (op == 0x12u && (srb->Cdb[1] & 1u) == 0 && srb->DataTransferLength >= 32) {
                     for (int i = 0; i < 24; i++) {
@@ -784,7 +782,7 @@ static BOOLEAN MtkUfsStartIo(PVOID HwDeviceExtension, PSCSI_REQUEST_BLOCK Srb)
     if (Srb->DataTransferLength > 0 && utrd_dd != 0) {
         BOOLEAN is_small_in = (Srb->SrbFlags & SRB_FLAGS_DATA_IN) &&
                               (Srb->DataTransferLength <= sizeof(ext->Dma->bounce)) &&
-                              (Srb->Cdb[0] != 0x28u && Srb->Cdb[0] != 0x88u);
+                              (Srb->Cdb[0] == 0x12u || Srb->Cdb[0] == 0x25u || Srb->Cdb[0] == 0x9Eu);
         if (is_small_in) {
             zero_mem(ext->Dma->bounce, Srb->DataTransferLength);
             uint64_t pa = (uint64_t)ext->DmaPhys.QuadPart + offsetof(MTKUFS_DMA_REGION, bounce);
