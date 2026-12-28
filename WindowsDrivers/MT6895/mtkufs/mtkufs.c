@@ -274,6 +274,7 @@ DECLSPEC_IMPORT PSTOR_SCATTER_GATHER_LIST StorPortGetScatterGatherList(PVOID HwD
 DECLSPEC_IMPORT VOID  StorPortNotification(SCSI_NOTIFICATION_TYPE NotificationType, PVOID HwDeviceExtension, ...);
 DECLSPEC_IMPORT VOID  StorPortStallExecution(ULONG Delay);
 DECLSPEC_IMPORT VOID  StorPortPause(PVOID HwDeviceExtension, ULONG TimeOut);
+DECLSPEC_IMPORT BOOLEAN MmIsAddressValid(PVOID VirtualAddress);
 
 /* ---- UFSHCI 3.1 Register & Descriptor Definitions ---- */
 
@@ -353,30 +354,48 @@ static inline uintptr_t arm64_dcache_line_size(void)
 
 static void arm64_dc_cvac_range(const void *buf, uint32_t len)
 {
-    if (!buf || len == 0) return;
+    if (!buf || len == 0 || len > (256u * 1024u)) return;
     uintptr_t start = (uintptr_t)buf;
     if (start < 0xFFFF000000000000ULL) return;
     uintptr_t line = arm64_dcache_line_size();
     uintptr_t p = start & ~(line - 1u);
     uintptr_t end = start + len;
+    uintptr_t checked_page = 0;
+    BOOLEAN page_ok = FALSE;
     dsb_sy();
     for (; p < end; p += line) {
-        __asm__ volatile("dc cvac, %0" :: "r"(p) : "memory");
+        uintptr_t page = p & ~0xFFFu;
+        if (page != checked_page) {
+            checked_page = page;
+            page_ok = MmIsAddressValid((PVOID)p);
+        }
+        if (page_ok) {
+            __asm__ volatile("dc cvac, %0" :: "r"(p) : "memory");
+        }
     }
     dsb_sy();
 }
 
 static void arm64_dc_civac_range(const void *buf, uint32_t len)
 {
-    if (!buf || len == 0) return;
+    if (!buf || len == 0 || len > (256u * 1024u)) return;
     uintptr_t start = (uintptr_t)buf;
     if (start < 0xFFFF000000000000ULL) return;
     uintptr_t line = arm64_dcache_line_size();
     uintptr_t p = start & ~(line - 1u);
     uintptr_t end = start + len;
+    uintptr_t checked_page = 0;
+    BOOLEAN page_ok = FALSE;
     dsb_sy();
     for (; p < end; p += line) {
-        __asm__ volatile("dc civac, %0" :: "r"(p) : "memory");
+        uintptr_t page = p & ~0xFFFu;
+        if (page != checked_page) {
+            checked_page = page;
+            page_ok = MmIsAddressValid((PVOID)p);
+        }
+        if (page_ok) {
+            __asm__ volatile("dc civac, %0" :: "r"(p) : "memory");
+        }
     }
     dsb_sy();
 }
@@ -384,13 +403,11 @@ static void arm64_dc_civac_range(const void *buf, uint32_t len)
 /* Debug counters written at DIRQL/DISPATCH_LEVEL, read by PASSIVE_LEVEL klog thread */
 static volatile uint32_t g_ufs_start_cnt = 0;
 static volatile uint32_t g_ufs_irq_cnt   = 0;
-static volatile uint32_t g_ufs_poll_ok   = 0;
 static volatile uint32_t g_ufs_last_op   = 0;
 static volatile uint32_t g_ufs_last_ocs  = 0xFF;
 static volatile uint32_t g_ufs_last_resp = 0xFF;
 static volatile uint32_t g_ufs_last_scsi = 0xFF;
 static volatile uint32_t g_ufs_last_is   = 0;
-static volatile uint32_t g_ufs_last_dbr  = 0;
 static volatile uint32_t g_ufs_sgl_fail  = 0;
 static volatile uint32_t g_ufs_last_st   = 0xFF;
 static volatile uint64_t g_ufs_blocks    = 0;
@@ -649,7 +666,7 @@ static void MtkUfsFinishSrb(MTKUFS_DEV_EXT *ext, PSCSI_REQUEST_BLOCK srb)
                 arm64_dc_civac_range(srb->DataBuffer, srb->DataTransferLength);
             }
             /* Cache LUN 2 total LBA count from READ CAPACITY(10/16) for Backup GPT guard */
-            if (srb->DataBuffer) {
+            if (srb->DataBuffer && MmIsAddressValid(srb->DataBuffer)) {
                 uint8_t op = srb->Cdb[0];
                 if (op == 0x12u && (srb->Cdb[1] & 1u) == 0 && srb->DataTransferLength >= 32) {
                     const uint8_t *inq = (const uint8_t *)srb->DataBuffer;
