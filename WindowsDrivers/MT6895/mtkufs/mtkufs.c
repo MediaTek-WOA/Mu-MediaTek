@@ -657,6 +657,27 @@ static void MtkUfsFinishSrb(MTKUFS_DEV_EXT *ext, PSCSI_REQUEST_BLOCK srb)
     StorPortNotification(RequestComplete, ext, srb);
 }
 
+typedef struct _MTKUFS_SRB_EXT {
+    PSTOR_SCATTER_GATHER_LIST Sgl;
+} MTKUFS_SRB_EXT;
+
+static BOOLEAN MtkUfsBuildIo(PVOID HwDeviceExtension, PSCSI_REQUEST_BLOCK Srb)
+{
+    MTKUFS_SRB_EXT *srbExt = (MTKUFS_SRB_EXT *)Srb->SrbExtension;
+    if (srbExt) {
+        srbExt->Sgl = NULL;
+        if (Srb->Function == SRB_FUNCTION_EXECUTE_SCSI &&
+            Srb->DataTransferLength > 0 &&
+            (Srb->SrbFlags & (SRB_FLAGS_DATA_IN | SRB_FLAGS_DATA_OUT)) &&
+            Srb->Cdb[0] != 0x12u && Srb->Cdb[0] != 0x25u && Srb->Cdb[0] != 0x9Eu &&
+            Srb->Cdb[0] != 0xA0u)
+        {
+            srbExt->Sgl = StorPortGetScatterGatherList(HwDeviceExtension, Srb);
+        }
+    }
+    return TRUE;
+}
+
 static BOOLEAN MtkUfsStartIo(PVOID HwDeviceExtension, PSCSI_REQUEST_BLOCK Srb)
 {
     MTKUFS_DEV_EXT *ext = (MTKUFS_DEV_EXT *)HwDeviceExtension;
@@ -793,7 +814,8 @@ static BOOLEAN MtkUfsStartIo(PVOID HwDeviceExtension, PSCSI_REQUEST_BLOCK Srb)
             prdt_count = 1;
             ext->ActiveUseBounce = TRUE;
         } else {
-            PSTOR_SCATTER_GATHER_LIST sgl = StorPortGetScatterGatherList(ext, Srb);
+            MTKUFS_SRB_EXT *srbExt = (MTKUFS_SRB_EXT *)Srb->SrbExtension;
+            PSTOR_SCATTER_GATHER_LIST sgl = srbExt ? srbExt->Sgl : NULL;
             if (!sgl || sgl->NumberOfElements == 0 || sgl->NumberOfElements > UFS_MAX_PRDT) {
                 g_ufs_sgl_fail++;
                 Srb->SrbStatus = SRB_STATUS_INVALID_REQUEST;
@@ -908,9 +930,10 @@ NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
     init.HwFindAdapter            = (PVOID)MtkUfsFindAdapter;
     init.HwResetBus               = MtkUfsResetBus;
     init.HwAdapterControl         = MtkUfsAdapterControl;
+    init.HwBuildIo                = MtkUfsBuildIo;
     init.DeviceExtensionSize      = sizeof(MTKUFS_DEV_EXT);
     init.SpecificLuExtensionSize  = 0;
-    init.SrbExtensionSize         = 0;
+    init.SrbExtensionSize         = sizeof(MTKUFS_SRB_EXT);
     init.NumberOfAccessRanges     = 1;
     init.MapBuffers               = STOR_MAP_NON_READ_WRITE_BUFFERS;
     init.NeedPhysicalAddresses    = TRUE;
