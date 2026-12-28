@@ -21,7 +21,6 @@
 #define GPIO      0x10005000U
 #define TM4       0x11F90000U
 #define PERI_AO   0x11036000U
-#define TOPCK     0x10000000U
 #define PMIF_P    0x1C014000U
 #define PMIC_CMD  ((3U << 30) | (5U << 24))
 
@@ -78,7 +77,7 @@ CsotPanel (VOID)
 STATIC BOOLEAN
 WaitPmic (UINT32 State)
 {
-  for (UINTN I = 0; I < 2000; I++) {
+  for (UINTN I = 0; I < 10000; I++) {
     if (((MmioRead32 (PMIF_P + 0x8A8) >> 1) & 7) == State) return TRUE;
     MicroSecondDelay (1);
   }
@@ -123,30 +122,26 @@ STATIC EFI_STATUS
 PreparePanel (VOID)
 {
   // Only ungate SPI6. Preserve the bootloader's parent and all UFS clocks.
-  if (MmioRead32 (TOPCK + 0x80) & BIT31) {
-    MmioWrite32 (TOPCK + 0x88, BIT31);
-    MmioWrite32 (TOPCK + 0x08, BIT0);
-    MicroSecondDelay (10);
-  }
+  // MT6989 PERICFG_AO peraop0_cg_regs: clr 0x28, sta 0x10, SPI6 bit 18.
   if (MmioRead32 (PERI_AO + 0x10) & BIT18) {
     MmioWrite32 (PERI_AO + 0x28, BIT18);
     MicroSecondDelay (10);
   }
-  if ((MmioRead32 (TOPCK + 0x80) & BIT31) || (MmioRead32 (PERI_AO + 0x10) & BIT18)) {
-    DEBUG ((DEBUG_ERROR, "ROTHKO-TP: SPI6 gated top=%08x peri=%08x\n",
-            MmioRead32 (TOPCK + 0x80), MmioRead32 (PERI_AO + 0x10)));
+  if (MmioRead32 (PERI_AO + 0x10) & BIT18) {
+    DEBUG ((DEBUG_ERROR, "ROTHKO-TP: SPI6 gated peri=%08x\n", MmioRead32 (PERI_AO + 0x10)));
     return EFI_NOT_READY;
   }
-  // GPIO3 reset low, GPIO4 input. SCK/CS/MOSI/MISO = GPIO231..234 mode 2.
-  MmioWrite32 (GPIO + 0x108, BIT3);
-  MmioWrite32 (GPIO + 0x008, BIT4);
-  MmioWrite32 (GPIO + 0x004, BIT3);
-  MmioAnd32 (GPIO + 0x300, ~0x000FF000U);
+  // MT6989 GPIO map: DIR 0x000, DOUT 0x100, MODE 0x300 (bank 0),
+  // mode 224..231 0x4C0, mode 232..239 0x4D0. GPIO3 reset low (output);
+  // GPIO4 input. SCK=GPIO231, CS=GPIO232, MOSI=GPIO233, MISO=GPIO234, mode 2.
+  MmioAnd32 (GPIO + 0x300, ~(0xFFU << 12)); // pins 3,4 mode 0
+  MmioAnd32 (GPIO + 0x000, ~(BIT3 | BIT4)); // pin3 output, pin4 input
+  MmioAnd32 (GPIO + 0x100, ~BIT3);          // reset asserted low
+  MmioOr32 (GPIO + 0x000, BIT3);            // GPIO3 output
   MmioAndThenOr32 (GPIO + 0x4C0, 0x0FFFFFFFU, 0x20000000U);
   MmioAndThenOr32 (GPIO + 0x4D0, ~0xFFFU, 0x222U);
-  MmioOr32 (TM4 + 0x50, BIT3 | BIT11);
-  MmioAndThenOr32 (TM4, ~(0x3FU << 24), (2U << 24) | (1U << 27));
-  MmioAndThenOr32 (TM4 + 0x10, ~0x3FU, 1U << 3);
+  // GPIO4 input-enable (IES) is IOCFG_TM4 + 0x50 bit 3; pin3 does not need read.
+  MmioAndThenOr32 (TM4 + 0x50, ~BIT2, BIT3);
   // MT6373 VANT18 = 1.8 V (table3[12]); VCN33_3 = 3.3 V (table4[13]).
   if (!EnableRail (0x1C87, 0x1E99, 12)) {
     DEBUG ((DEBUG_ERROR, "ROTHKO-TP: VANT18 not confirmed\n"));
@@ -158,7 +153,7 @@ PreparePanel (VOID)
     return EFI_DEVICE_ERROR;
   }
   MicroSecondDelay (15100);
-  MmioWrite32 (GPIO + 0x104, BIT3);
+  MmioOr32 (GPIO + 0x100, BIT3);
   MicroSecondDelay (100000);
   return EFI_SUCCESS;
 }
