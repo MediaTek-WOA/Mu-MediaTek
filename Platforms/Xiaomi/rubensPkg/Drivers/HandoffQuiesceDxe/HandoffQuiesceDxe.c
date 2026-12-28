@@ -41,6 +41,32 @@
 #define CPUFREQ_REG_PERF_STATE   0x88U
 #define CPUFREQ_REG_HW_STATE     0x8CU
 
+// MT6895 PMIF SPMI (SWINF2) for MT6368 VTP (3.3V touch AVDD for ST FingerTip S).
+// Register addresses verified from rubens mt6368-regulator.ko:
+//   SID=5, VTP_VOCAL=0x1DA4, VTP_VOSEL=0x1DA5 (ldo_volt_table1[13] = 3.3V),
+//   LDO_VTP_EN=0x1C87 (bit0=EN, bit1=LP).
+#define PMIF_BASE_ADDR           0x1C804000U
+#define PMIF_SWINF2_ACC          0x0880U
+#define PMIF_SWINF2_WDATA        0x0884U
+#define PMIF_SWINF2_RDATA        0x0894U
+#define PMIF_SWINF2_VLD_CLR      0x08A4U
+#define PMIF_SWINF2_STA          0x08A8U
+#define PMIF_CMD_EXT_REG_LONG    3U
+#define MT6368_SPMI_SID          5U
+#define MT6368_RG_LDO_VRF18_EN   0x1C15U
+#define MT6368_RG_LDO_VTP_EN     0x1C87U
+#define MT6368_RG_VTP_VOCAL      0x1DA4U
+#define MT6368_RG_VTP_VOSEL      0x1DA5U
+#define MT6368_VTP_VOSEL_3V3     0x0DU
+
+// MT6895 TOPCKGEN CLK_TOP_SPI_SEL (from clk-mt6895.ko top_muxes[27]):
+//   mux_ofs=0x80, clr_ofs=0x88, upd_ofs=0x04, gate_shift=23, upd_shift=30.
+#define TOPCKGEN_BASE_ADDR       0x10000000U
+#define TOPCKGEN_CLK_CFG_UPD     0x0004U
+#define TOPCKGEN_CLK_CFG_8_CLR   0x0088U
+#define TOPCKGEN_SPI_PDN_BIT     (1U << 23)
+#define TOPCKGEN_SPI_UPD_BIT     (1U << 30)
+
 STATIC
 UINTN
 RegionBase (
@@ -173,21 +199,134 @@ RubensUsbHostFixup (
     }
   }
 
-  // Clear xsphy U2PHYDTM0 forced device/pulldown overrides (phy-mtk-xsphy.c).
+  // K50 (rubens) USB 2.0 High-Speed PHY tuning from rubens-mt6895.dtsi & phy-mtk-xsphy:
+  //   USBPHYACR0 (+0x00): RG_USB20_INTR_EN (bit 5)
+  //   USBPHYACR1 (+0x04): eye-vrt=7 (bits[14:12]), eye-term=7 (bits[10:8])
+  //   USBPHYACR6 (+0x18): rev6=2 (bits[31:30]), OTG_VBUSCMP_EN (bit 20),
+  //                       !BC11_SW_EN (bit 23), discth=0xB (bits[7:4])
+  Val  = MmioRead32 (U2Com + 0x00U);
+  Val |= (1U << 5);
+  MmioWrite32 (U2Com + 0x00U, Val);
+
+  Val  = MmioRead32 (U2Com + 0x04U);
+  Val &= ~((0x7U << 12) | (0x7U << 8));
+  Val |= (7U << 12) | (7U << 8);
+  MmioWrite32 (U2Com + 0x04U, Val);
+
+  // Release forced device/suspend/UART bits in U2PHYDTM0 (matching phy-mtk-xsphy)
   Val  = MmioRead32 (U2Com + 0x68U);
-  Val &= ~((1U << 26) | (1U << 23) | (1U << 21) | (1U << 20) |
-           (1U << 19) | (1U << 18) | (1U << 17) | 0x0000FFFFU);
+  Val &= 0xFB41C303U;
   MmioWrite32 (U2Com + 0x68U, Val);
 
   Val  = MmioRead32 (U2Com + 0x18U);
-  Val |= (1U << 20);   // P2A6_RG_OTG_VBUSCMP_EN
-  Val &= ~(1U << 23);  // P2A6_RG_BC11_SW_EN
+  Val &= ~((0x3U << 30) | (1U << 23) | (0xFU << 4)); // clear rev6, BC11_SW_EN, discth
+  Val |= (2U << 30) | (1U << 20) | (0xBU << 4);      // rev6=2, OTG_VBUSCMP_EN, discth=0xB
   MmioWrite32 (U2Com + 0x18U, Val);
 
   Val  = MmioRead32 (U2Com + 0x6CU);
   Val |= (1U << 9) | (1U << 5) | (1U << 2);
   Val &= ~((1U << 1) | (1U << 4) | (1U << 16));
   MmioWrite32 (U2Com + 0x6CU, Val);
+
+  // Run xsphy High-Speed TX slew-rate calibration (u2_phy_slew_rate_calibrate)
+  {
+    UINTN   FmBase = 0x11E40100U;
+    UINT32  FmVal  = 0;
+    UINT32  SrVal  = 3U;
+
+    MmioWrite32 (U2Com + 0x14U, MmioRead32 (U2Com + 0x14U) | (1U << 15));
+    gBS->Stall (1000);
+    MmioWrite32 (FmBase + 0x10U, MmioRead32 (FmBase + 0x10U) | (1U << 8));
+    MmioWrite32 (FmBase + 0x00U, (MmioRead32 (FmBase + 0x00U) & 0xFF000000U) | 0x400U);
+    MmioWrite32 (FmBase + 0x00U, MmioRead32 (FmBase + 0x00U) | (1U << 24));
+
+    for (T = 0; T < 200; T++) {
+      if ((MmioRead32 (FmBase + 0x10U) & 1U) != 0) {
+        break;
+      }
+
+      gBS->Stall (10);
+    }
+
+    FmVal = MmioRead32 (FmBase + 0x0CU);
+    MmioWrite32 (FmBase + 0x00U, MmioRead32 (FmBase + 0x00U) & ~(1U << 24));
+    MmioWrite32 (FmBase + 0x10U, MmioRead32 (FmBase + 0x10U) & ~(1U << 8));
+
+    if (FmVal != 0) {
+      SrVal = (((26U * 28U * 1024U) / FmVal) + 500U) / 1000U;
+      SrVal &= 0x7U;
+    }
+
+    Val  = MmioRead32 (U2Com + 0x14U);
+    Val &= ~((0x7U << 12) | (1U << 15));
+    Val |= (SrVal << 12);
+    MmioWrite32 (U2Com + 0x14U, Val);
+    DEBUG ((
+      DEBUG_INFO,
+      "RUBENS-U2HS: fm=%u sr=%u acr1=0x%08x acr5=0x%08x acr6=0x%08x\n",
+      FmVal,
+      SrVal,
+      MmioRead32 (U2Com + 0x04U),
+      MmioRead32 (U2Com + 0x14U),
+      MmioRead32 (U2Com + 0x18U)
+      ));
+  }
+}
+
+STATIC
+VOID
+SpmiWriteByte (
+  IN UINT8   Sid,
+  IN UINT16  Addr,
+  IN UINT8   Val
+  )
+{
+  UINT32  St;
+  UINT32  T;
+
+  St = MmioRead32 (PMIF_BASE_ADDR + PMIF_SWINF2_STA);
+  if (((St >> 1) & 0x7U) == 6U) {
+    MmioWrite32 (PMIF_BASE_ADDR + PMIF_SWINF2_VLD_CLR, 1U);
+  }
+
+  for (T = 0; T < 2000; T++) {
+    St = MmioRead32 (PMIF_BASE_ADDR + PMIF_SWINF2_STA);
+    if (((St >> 1) & 0x7U) == 0U) {
+      break;
+    }
+
+    gBS->Stall (5);
+  }
+
+  if (T == 2000) {
+    return;
+  }
+
+  MmioWrite32 (PMIF_BASE_ADDR + PMIF_SWINF2_WDATA, (UINT32)Val);
+  MmioWrite32 (
+    PMIF_BASE_ADDR + PMIF_SWINF2_ACC,
+    (PMIF_CMD_EXT_REG_LONG << 30) | (1U << 29) | ((UINT32)Sid << 24) | (UINT32)Addr
+    );
+  gBS->Stall (50);
+}
+
+STATIC
+VOID
+EnableTouchPower (
+  VOID
+  )
+{
+  // MT6368 VTP boots at 1.8V disabled; rubens ST FingerTip S requires 3.3V AVDD
+  // (live Android regmap 0-05: 1c15=01, 1da4=00, 1da5=0d, 1c87=01).
+  SpmiWriteByte (MT6368_SPMI_SID, MT6368_RG_LDO_VRF18_EN, 0x01U);
+  SpmiWriteByte (MT6368_SPMI_SID, MT6368_RG_VTP_VOCAL, 0x00U);
+  SpmiWriteByte (MT6368_SPMI_SID, MT6368_RG_VTP_VOSEL, MT6368_VTP_VOSEL_3V3);
+  SpmiWriteByte (MT6368_SPMI_SID, MT6368_RG_LDO_VTP_EN, 0x01U);
+
+  // Ensure TOPCKGEN CLK_TOP_SPI_SEL is ungated (PDN bit 23 cleared + update bit 30).
+  MmioWrite32 (TOPCKGEN_BASE_ADDR + TOPCKGEN_CLK_CFG_8_CLR, TOPCKGEN_SPI_PDN_BIT);
+  MmioWrite32 (TOPCKGEN_BASE_ADDR + TOPCKGEN_CLK_CFG_UPD, TOPCKGEN_SPI_UPD_BIT);
+  DEBUG ((DEBUG_INFO, "TOUCHPWR: MT6368 VTP=3.3V + VRF18_AIF + TOPCKGEN SPI_SEL enabled\n"));
 }
 
 STATIC
@@ -261,6 +400,7 @@ HandoffQuiesceEntryPoint (
   DEBUG ((DEBUG_ERROR, "QUIESCE: running on mpidr=0x%lx\n", ArmReadMpidr ()));
   BoostCpuFreq ();
   RubensUsbHostFixup ();
+  EnableTouchPower ();
 
   Event  = NULL;
   Status = gBS->CreateEventEx (
