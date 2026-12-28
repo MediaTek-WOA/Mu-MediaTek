@@ -331,6 +331,7 @@ typedef struct __attribute__((aligned(4096))) _MTKUFS_DMA_REGION {
     uint8_t               cmd_upiu[32]; /* offset 2048, 128-byte aligned */
     uint8_t               resp_upiu[512];
     UFS_PRDT_ENTRY        prdt[UFS_MAX_PRDT]; /* 128 * 16 = 2048 bytes */
+    uint8_t               bounce[4096]; /* Non-cached bounce buffer for INQUIRY / READ CAPACITY / small cmds */
 } MTKUFS_DMA_REGION;
 
 typedef struct _MTKUFS_DEV_EXT {
@@ -341,64 +342,8 @@ typedef struct _MTKUFS_DEV_EXT {
     uint64_t               Lun2TotalBlocks;
     uint8_t                TaskTag;
     BOOLEAN                HwReady;
+    BOOLEAN                ActiveUseBounce;
 } MTKUFS_DEV_EXT;
-
-/* ARM64 cache maintenance for non-coherent (_CCA=0) DMA buffers */
-static inline uintptr_t arm64_dcache_line_size(void)
-{
-    uint64_t ctr;
-    __asm__ volatile("mrs %0, ctr_el0" : "=r"(ctr));
-    uint64_t shift = (ctr >> 16) & 0xFu;
-    return (uintptr_t)(4u << shift);
-}
-
-static void arm64_dc_cvac_range(const void *buf, uint32_t len)
-{
-    if (!buf || len == 0 || len > (256u * 1024u)) return;
-    uintptr_t start = (uintptr_t)buf;
-    if (start < 0xFFFF000000000000ULL) return;
-    uintptr_t line = arm64_dcache_line_size();
-    uintptr_t p = start & ~(line - 1u);
-    uintptr_t end = start + len;
-    uintptr_t checked_page = 0;
-    BOOLEAN page_ok = FALSE;
-    dsb_sy();
-    for (; p < end; p += line) {
-        uintptr_t page = p & ~0xFFFu;
-        if (page != checked_page) {
-            checked_page = page;
-            page_ok = MmIsAddressValid((PVOID)p);
-        }
-        if (page_ok) {
-            __asm__ volatile("dc cvac, %0" :: "r"(p) : "memory");
-        }
-    }
-    dsb_sy();
-}
-
-static void arm64_dc_civac_range(const void *buf, uint32_t len)
-{
-    if (!buf || len == 0 || len > (256u * 1024u)) return;
-    uintptr_t start = (uintptr_t)buf;
-    if (start < 0xFFFF000000000000ULL) return;
-    uintptr_t line = arm64_dcache_line_size();
-    uintptr_t p = start & ~(line - 1u);
-    uintptr_t end = start + len;
-    uintptr_t checked_page = 0;
-    BOOLEAN page_ok = FALSE;
-    dsb_sy();
-    for (; p < end; p += line) {
-        uintptr_t page = p & ~0xFFFu;
-        if (page != checked_page) {
-            checked_page = page;
-            page_ok = MmIsAddressValid((PVOID)p);
-        }
-        if (page_ok) {
-            __asm__ volatile("dc civac, %0" :: "r"(p) : "memory");
-        }
-    }
-    dsb_sy();
-}
 
 /* Debug counters written at DIRQL/DISPATCH_LEVEL, read by PASSIVE_LEVEL klog thread */
 static volatile uint32_t g_ufs_start_cnt = 0;
@@ -544,7 +489,7 @@ static ULONG MtkUfsFindAdapter(
     ConfigInfo->AutoRequestSense            = TRUE;
     ConfigInfo->TaggedQueuing               = TRUE;
     ConfigInfo->MultipleRequestPerLu        = TRUE;
-    ConfigInfo->MapBuffers                  = STOR_MAP_ALL_BUFFERS_INCLUDING_READ_WRITE;
+    ConfigInfo->MapBuffers                  = STOR_MAP_NON_READ_WRITE_BUFFERS;
     ConfigInfo->SynchronizationModel        = StorSynchronizeFullDuplex;
     ConfigInfo->MaxNumberOfIO               = 1;
     ConfigInfo->MaxIOsPerLun                = 1;
@@ -661,28 +606,31 @@ static void MtkUfsFinishSrb(MTKUFS_DEV_EXT *ext, PSCSI_REQUEST_BLOCK srb)
             if ((resp[1] & 0x20u) && resid <= srb->DataTransferLength) {
                 srb->DataTransferLength -= resid;
             }
-            /* Invalidate CPU cache on DATA_IN DMA buffer (_CCA=0 non-coherent) */
-            if ((srb->SrbFlags & SRB_FLAGS_DATA_IN) && srb->DataBuffer && srb->DataTransferLength > 0) {
-                arm64_dc_civac_range(srb->DataBuffer, srb->DataTransferLength);
+            /* Copy out from non-cached bounce buffer if used (100% cache-coherent for _CCA=0) */
+            if (ext->ActiveUseBounce && (srb->SrbFlags & SRB_FLAGS_DATA_IN) &&
+                srb->DataBuffer && srb->DataTransferLength > 0 && srb->DataTransferLength <= sizeof(ext->Dma->bounce) &&
+                MmIsAddressValid(srb->DataBuffer))
+            {
+                copy_mem(srb->DataBuffer, ext->Dma->bounce, srb->DataTransferLength);
             }
             /* Cache LUN 2 total LBA count from READ CAPACITY(10/16) for Backup GPT guard */
-            if (srb->DataBuffer && MmIsAddressValid(srb->DataBuffer)) {
+            if (ext->ActiveUseBounce || (srb->DataBuffer && MmIsAddressValid(srb->DataBuffer))) {
+                const uint8_t *db = ext->ActiveUseBounce ? ext->Dma->bounce : (const uint8_t *)srb->DataBuffer;
                 uint8_t op = srb->Cdb[0];
                 if (op == 0x12u && (srb->Cdb[1] & 1u) == 0 && srb->DataTransferLength >= 32) {
-                    const uint8_t *inq = (const uint8_t *)srb->DataBuffer;
                     for (int i = 0; i < 24; i++) {
-                        uint8_t c = inq[8 + i];
+                        uint8_t c = db[8 + i];
                         g_ufs_model[i] = (c >= 0x20 && c < 0x7F) ? (char)c : ' ';
                     }
                     g_ufs_model[24] = '\0';
                 } else if (op == 0x25u && srb->DataTransferLength >= 8) {
-                    uint32_t last_lba = bswap32(*(uint32_t *)srb->DataBuffer);
+                    uint32_t last_lba = bswap32(*(const uint32_t *)db);
                     if (last_lba != 0xFFFFFFFFu) {
                         ext->Lun2TotalBlocks = (uint64_t)last_lba + 1ULL;
                         g_ufs_blocks = ext->Lun2TotalBlocks;
                     }
                 } else if (op == 0x9Eu && (srb->Cdb[1] & 0x1Fu) == 0x10u && srb->DataTransferLength >= 12) {
-                    uint64_t last_lba = bswap64(*(uint64_t *)srb->DataBuffer);
+                    uint64_t last_lba = bswap64(*(const uint64_t *)db);
                     ext->Lun2TotalBlocks = last_lba + 1ULL;
                     g_ufs_blocks = ext->Lun2TotalBlocks;
                 }
@@ -706,6 +654,7 @@ static void MtkUfsFinishSrb(MTKUFS_DEV_EXT *ext, PSCSI_REQUEST_BLOCK srb)
     }
 
     ext->ActiveSrb = NULL;
+    ext->ActiveUseBounce = FALSE;
     g_ufs_last_st = srb->SrbStatus;
     StorPortNotification(RequestComplete, ext, srb);
 }
@@ -829,26 +778,41 @@ static BOOLEAN MtkUfsStartIo(PVOID HwDeviceExtension, PSCSI_REQUEST_BLOCK Srb)
     if (cdbLen > 16) cdbLen = 16;
     copy_mem(&cmd[16], Srb->Cdb, cdbLen);
 
-    /* Build PRDT from Storport scatter-gather list */
+    /* Build PRDT: use non-cached bounce buffer for small DATA_IN control cmds (INQUIRY/READ CAPACITY/etc.) */
     uint16_t prdt_count = 0;
+    ext->ActiveUseBounce = FALSE;
     if (Srb->DataTransferLength > 0 && utrd_dd != 0) {
-        PSTOR_SCATTER_GATHER_LIST sgl = StorPortGetScatterGatherList(ext, Srb);
-        if (!sgl || sgl->NumberOfElements == 0 || sgl->NumberOfElements > UFS_MAX_PRDT) {
-            g_ufs_sgl_fail++;
-            Srb->SrbStatus = SRB_STATUS_INVALID_REQUEST;
-            g_ufs_last_st = Srb->SrbStatus;
-            StorPortNotification(RequestComplete, ext, Srb);
-            return TRUE;
+        BOOLEAN is_small_in = (Srb->SrbFlags & SRB_FLAGS_DATA_IN) &&
+                              (Srb->DataTransferLength <= sizeof(ext->Dma->bounce)) &&
+                              (Srb->Cdb[0] != 0x28u && Srb->Cdb[0] != 0x88u);
+        if (is_small_in) {
+            zero_mem(ext->Dma->bounce, Srb->DataTransferLength);
+            uint64_t pa = (uint64_t)ext->DmaPhys.QuadPart + offsetof(MTKUFS_DMA_REGION, bounce);
+            ext->Dma->prdt[0].base_lo  = (uint32_t)(pa & 0xFFFFFFFFu);
+            ext->Dma->prdt[0].base_hi  = (uint32_t)(pa >> 32);
+            ext->Dma->prdt[0].reserved = 0;
+            ext->Dma->prdt[0].size     = (Srb->DataTransferLength > 0) ? (Srb->DataTransferLength - 1u) : 0;
+            prdt_count = 1;
+            ext->ActiveUseBounce = TRUE;
+        } else {
+            PSTOR_SCATTER_GATHER_LIST sgl = StorPortGetScatterGatherList(ext, Srb);
+            if (!sgl || sgl->NumberOfElements == 0 || sgl->NumberOfElements > UFS_MAX_PRDT) {
+                g_ufs_sgl_fail++;
+                Srb->SrbStatus = SRB_STATUS_INVALID_REQUEST;
+                g_ufs_last_st = Srb->SrbStatus;
+                StorPortNotification(RequestComplete, ext, Srb);
+                return TRUE;
+            }
+            for (ULONG i = 0; i < sgl->NumberOfElements; i++) {
+                uint64_t pa = (uint64_t)sgl->List[i].PhysicalAddress.QuadPart;
+                uint32_t len = sgl->List[i].Length;
+                ext->Dma->prdt[i].base_lo  = (uint32_t)(pa & 0xFFFFFFFFu);
+                ext->Dma->prdt[i].base_hi  = (uint32_t)(pa >> 32);
+                ext->Dma->prdt[i].reserved = 0;
+                ext->Dma->prdt[i].size     = (len > 0) ? (len - 1u) : 0;
+            }
+            prdt_count = (uint16_t)sgl->NumberOfElements;
         }
-        for (ULONG i = 0; i < sgl->NumberOfElements; i++) {
-            uint64_t pa = (uint64_t)sgl->List[i].PhysicalAddress.QuadPart;
-            uint32_t len = sgl->List[i].Length;
-            ext->Dma->prdt[i].base_lo  = (uint32_t)(pa & 0xFFFFFFFFu);
-            ext->Dma->prdt[i].base_hi  = (uint32_t)(pa >> 32);
-            ext->Dma->prdt[i].reserved = 0;
-            ext->Dma->prdt[i].size     = (len > 0) ? (len - 1u) : 0;
-        }
-        prdt_count = (uint16_t)sgl->NumberOfElements;
     }
 
     /* Populate UTRD slot 0 */
@@ -863,15 +827,6 @@ static BOOLEAN MtkUfsStartIo(PVOID HwDeviceExtension, PSCSI_REQUEST_BLOCK Srb)
     utrd->resp_upiu_off = (uint16_t)(UFS_RESP_UPIU_OFF / 4);
     utrd->prdt_len      = prdt_count;
     utrd->prdt_off      = (uint16_t)(UFS_PRDT_OFF / 4);
-
-    /* Maintain CPU cache coherency for non-coherent (_CCA=0) DMA buffers */
-    if (Srb->DataBuffer && Srb->DataTransferLength > 0) {
-        if (Srb->SrbFlags & SRB_FLAGS_DATA_IN) {
-            arm64_dc_civac_range(Srb->DataBuffer, Srb->DataTransferLength);
-        } else if (Srb->SrbFlags & SRB_FLAGS_DATA_OUT) {
-            arm64_dc_cvac_range(Srb->DataBuffer, Srb->DataTransferLength);
-        }
-    }
 
     ext->ActiveSrb = Srb;
     dsb_sy();
@@ -959,7 +914,7 @@ NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
     init.SpecificLuExtensionSize  = 0;
     init.SrbExtensionSize         = 0;
     init.NumberOfAccessRanges     = 1;
-    init.MapBuffers               = STOR_MAP_ALL_BUFFERS_INCLUDING_READ_WRITE;
+    init.MapBuffers               = STOR_MAP_NON_READ_WRITE_BUFFERS;
     init.NeedPhysicalAddresses    = TRUE;
     init.AutoRequestSense         = TRUE;
     init.TaggedQueuing            = TRUE;
