@@ -23,7 +23,7 @@
 
 ## 3. Windows 驱动层（`mtkufs.sys`）
 
-源码：[`MediaTek-WOA/mtk-woa-drivers`](https://github.com/MediaTek-WOA/mtk-woa-drivers)（`MT6895/mtkufs/mtkufs.c`）
+源码：[`MediaTek-WOA/MediaTek-WOA-Drivers`](https://github.com/MediaTek-WOA/MediaTek-WOA-Drivers)（`soc/mt6895/mtkufs/mtkufs.c`）
 
 ### 3.1 隐藏 Boot LUN 0 / 1，仅暴露 LUN 2
 - `ConfigInfo->MaximumNumberOfLogicalUnits = 1`；

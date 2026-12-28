@@ -23,7 +23,7 @@ Platforms/<Vendor>/<Device>Pkg/ # 机型专属 DSC/FDF、MemoryMapLib、AcpiTabl
 docs/                           # 架构与分区保护文档
 ```
 
-- **Windows ARM64 驱动：** 独立存放于 [`MediaTek-WOA/mtk-woa-drivers`](https://github.com/MediaTek-WOA/mtk-woa-drivers) 仓库，不与 UEFI 混合。
+- **Windows ARM64 驱动：** 独立存放于 [`MediaTek-WOA/MediaTek-WOA-Drivers`](https://github.com/MediaTek-WOA/MediaTek-WOA-Drivers) 仓库，不与 UEFI 混合。
 
 ## 文档
 

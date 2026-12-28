@@ -23,7 +23,7 @@ Platforms/<Vendor>/<Device>Pkg/ # Per-device DSC/FDF, MemoryMapLib, AcpiTables (
 docs/                           # Architecture & protection documentation
 ```
 
-- **Windows ARM64 Drivers:** Kept in a separate repository: [`MediaTek-WOA/mtk-woa-drivers`](https://github.com/MediaTek-WOA/mtk-woa-drivers)
+- **Windows ARM64 Drivers:** Kept in a separate repository: [`MediaTek-WOA/MediaTek-WOA-Drivers`](https://github.com/MediaTek-WOA/MediaTek-WOA-Drivers)
 
 ## Documentation
 
