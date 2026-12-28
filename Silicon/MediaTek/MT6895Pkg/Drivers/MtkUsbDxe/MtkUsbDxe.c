@@ -63,23 +63,45 @@
 //
 // U2 PHY (t-phy, V2 banks; com bank at +0x300)
 //
-#define U2PHY_COM_OFFSET  0x300
-#define U2PHYDTM1         0x06C
-#define P2C_FORCE_IDDIG   BIT9
-#define P2C_RG_IDDIG      BIT1
+#define U2PHY_COM_OFFSET          0x300
+#define U2PHY_USBPHYACR0          0x000
+#define U2PHY_USBPHYACR6          0x018
+#define U2PHYDTM0                 0x068
+#define U2PHYDTM1                 0x06C
+
+#define PA0_RG_USB20_INTR_EN      BIT5
+#define PA6_RG_U2_OTG_VBUSCMP_EN  BIT20
+#define PA6_RG_U2_BC11_SW_EN      BIT23
+
+#define P2C_FORCE_UART_EN         BIT26
+#define P2C_FORCE_SUSPENDM        BIT18
+#define P2C_RG_UART_EN            BIT16
+#define P2C_FORCE_IDDIG           BIT9
+#define P2C_RG_VBUSVALID          BIT5
+#define P2C_RG_SESSEND            BIT4
+#define P2C_RG_AVALID             BIT2
+#define P2C_RG_IDDIG              BIT1
 
 //
-// MTK I2C (i2c-mt65xx register offsets)
+// MTK I2C (i2c-mt65xx mt_i2c_regs_v2 + slave_addr_ver=1 for MT6895/MT6983)
 //
-#define I2C_DATA_PORT     0x00
-#define I2C_SLAVE_ADDR    0x04
-#define I2C_INTR_STAT     0x0C
-#define I2C_CONTROL       0x10
-#define I2C_TRANSFER_LEN  0x14
-#define I2C_TRANSAC_LEN   0x18
-#define I2C_DELAY_LEN     0x1C
-#define I2C_TIMING        0x20
-#define I2C_START         0x24
+#define I2C_DATA_PORT         0x00
+#define I2C_INTR_MASK         0x08
+#define I2C_INTR_STAT         0x0C
+#define I2C_CONTROL           0x10
+#define I2C_TRANSFER_LEN      0x14
+#define I2C_TRANSAC_LEN       0x18
+#define I2C_DELAY_LEN         0x1C
+#define I2C_TIMING            0x20
+#define I2C_START             0x24
+#define I2C_FIFO_ADDR_CLR     0x38
+#define I2C_TRANSFER_LEN_AUX  0x44
+#define I2C_SLAVE_ADDR1       0x94
+
+#define I2C_CTRL_RS           BIT1
+#define I2C_CTRL_CLK_EXT_EN   BIT3
+#define I2C_CTRL_DIR_CHANGE   BIT4
+#define I2C_CTRL_ACKERR_DET   BIT5
 
 #define I2C_STAT_TRANSAC_COMP  BIT0
 #define I2C_STAT_ACKERR        BIT1
@@ -103,20 +125,24 @@
 //
 #define TCPC_ROLE_CONTROL   0x1A
 #define TCPC_CC_STATUS      0x1D
+#define TCPC_POWER_STATUS   0x1E
 #define TCPC_COMMAND        0x23
 #define TCPC_ALERT          0x10
 #define TCPC_ALERT_MASK     0x12
 #define TCPC_ROLE_CTRL_CC_RP      0x1
 #define TCPC_ROLE_CTRL_RP_VAL_DEF 0x0
 #define TCPC_CMD_DISABLE_SINK_VBUS  0x44
+#define TCPC_PWR_VBUS_PRESENT       BIT2
 
 //
 // MT6375 charger/PMU registers (bank 0x01, wire register = low byte)
 // (drivers/power/supply/mediatek/mt6375-charger.c)
 //
 #define MT6375_REG_TM_PAS_CODE1  0x07   /* 0x0107 hidden-mode password */
-#define MT6375_REG_CHG_TOP1      0x20   /* 0x0120 CHG_EN/BUCK_EN/OTG_EN */
+#define MT6375_REG_CHG_TOP1      0x20   /* 0x0120 CHG_EN/BUCK_EN/OTG_EN/HZ */
 #define MT6375_REG_CHG_TOP2      0x21   /* 0x0121 CLK_FREQ */
+#define MT6375_REG_CHG_AICR      0x22   /* 0x0122 IAICR [6:0], 100mA+25mA*(sel-2) */
+#define MT6375_REG_CHG_ICHG      0x26   /* 0x0126 CC [5:0], 300mA+50mA*(sel-6) */
 #define MT6375_REG_OTG_V         0x31   /* 0x0131 boost output voltage */
 #define MT6375_REG_OTG_C         0x32   /* 0x0132 boost current limit */
 #define MT6375_REG_CHG_DUMY0     0x35   /* 0x0135 COMP_CLAMP */
@@ -130,6 +156,7 @@
 #define MT6375_MSK_CHG_EN        0x01
 #define MT6375_MSK_BUCK_EN       0x02
 #define MT6375_MSK_OTG_EN        0x04
+#define MT6375_MSK_HZ            0x08
 #define MT6375_MSK_CLK_FREQ      0xC0
 #define MT6375_MSK_COMP_CLAMP    0x03
 #define MT6375_MSK_BUCK_RAMPOFT  0xC0
@@ -138,12 +165,8 @@
 #define MT6375_MSK_OTG_CC        0x07
 
 //
-// U2 PHY BC1.1 switch (t-phy com bank +0x018, bit 23). When set the charger
-// detection owns D+/D-; the SoC USB controller owns them when clear
-// (phy-mtk-tphy.c clears it during PHY init, "DP/DM BC1.1 path Disable").
+// U2 PHY BC1.1 switch is defined above with the rest of U2PHY_COM registers.
 //
-#define U2PHY_USBPHYACR6         0x018
-#define PA6_RG_U2_BC11_SW_EN     BIT23
 
 /*
  * pericfg_ao PERAO1 gate register.  The USB gates use the no_setclr clock
@@ -171,20 +194,11 @@ MtkI2cWrite (
   UINT32  Timeout;
   UINT32  Index;
 
-  /* Wait for the bus to be idle */
-  for (Timeout = 10000; Timeout > 0; Timeout--) {
-    if ((MmioRead32 (Base + I2C_INTR_STAT) & I2C_STAT_TRANSAC_COMP) != 0) {
-      break;
-    }
-
-    MicroSecondDelay (10);
-  }
-
-  /* Clear status, set slave address and timing */
+  /* Clear status, flush FIFO, set slave address in SLAVE_ADDR1 (0x94) */
   MmioWrite32 (Base + I2C_INTR_STAT, I2C_STAT_TRANSAC_COMP | I2C_STAT_ACKERR | I2C_STAT_HS_NACKERR | I2C_STAT_ARB_LOST);
-  MmioWrite32 (Base + I2C_SLAVE_ADDR, (Slave << 1) | 0);
-  MmioWrite32 (Base + I2C_DELAY_LEN, 0x0002);
-  MmioWrite32 (Base + I2C_TIMING, 0x0003);
+  MmioWrite16 (Base + I2C_FIFO_ADDR_CLR, 0x0001);
+  MmioWrite16 (Base + I2C_SLAVE_ADDR1, (UINT16)((Slave << 1) | 0));
+  MmioWrite16 (Base + I2C_DELAY_LEN, 0x0002);
 
   /* Push the data bytes */
   for (Index = 0; Index < Length; Index++) {
@@ -193,7 +207,7 @@ MtkI2cWrite (
 
   MmioWrite16 (Base + I2C_TRANSFER_LEN, (UINT16)Length);
   MmioWrite16 (Base + I2C_TRANSAC_LEN, 1);
-  MmioWrite16 (Base + I2C_CONTROL, 0x0000);   /* push-pull, no DMA */
+  MmioWrite16 (Base + I2C_CONTROL, I2C_CTRL_ACKERR_DET | I2C_CTRL_CLK_EXT_EN);
   MmioWrite16 (Base + I2C_START, I2C_START_TRANSAC);
 
   /* Wait for completion */
@@ -230,23 +244,16 @@ MtkI2cRead (
   UINT32  Stat;
   UINT32  Timeout;
 
-  for (Timeout = 10000; Timeout > 0; Timeout--) {
-    if ((MmioRead32 (Base + I2C_INTR_STAT) & I2C_STAT_TRANSAC_COMP) != 0) {
-      break;
-    }
-
-    MicroSecondDelay (10);
-  }
-
   MmioWrite32 (Base + I2C_INTR_STAT, I2C_STAT_TRANSAC_COMP | I2C_STAT_ACKERR | I2C_STAT_HS_NACKERR | I2C_STAT_ARB_LOST);
-  MmioWrite32 (Base + I2C_SLAVE_ADDR, (Slave << 1) | 0);
-  MmioWrite32 (Base + I2C_DELAY_LEN, 0x0002);
-  MmioWrite32 (Base + I2C_TIMING, 0x0003);
+  MmioWrite16 (Base + I2C_FIFO_ADDR_CLR, 0x0001);
+  MmioWrite16 (Base + I2C_SLAVE_ADDR1, (UINT16)((Slave << 1) | 0));
+  MmioWrite16 (Base + I2C_DELAY_LEN, 0x0002);
 
   MmioWrite8 (Base + I2C_DATA_PORT, Reg);
   MmioWrite16 (Base + I2C_TRANSFER_LEN, 1);
+  MmioWrite16 (Base + I2C_TRANSFER_LEN_AUX, 1);
   MmioWrite16 (Base + I2C_TRANSAC_LEN, I2C_WRRD_TRANAC_VALUE);
-  MmioWrite16 (Base + I2C_CONTROL, 0x0000);
+  MmioWrite16 (Base + I2C_CONTROL, I2C_CTRL_DIR_CHANGE | I2C_CTRL_RS | I2C_CTRL_ACKERR_DET | I2C_CTRL_CLK_EXT_EN);
   MmioWrite16 (Base + I2C_START, I2C_START_TRANSAC);
 
   for (Timeout = 10000; Timeout > 0; Timeout--) {
@@ -340,9 +347,31 @@ Mtk6375HostPowerOn (
 {
   EFI_STATUS  Status;
   UINT8       CcStatus = 0;
+  UINT8       PwrStatus = 0;
   UINT8       Payload[3];
   UINTN       Base;
   UINT32      Value;
+
+  //
+  // Check if external 5V VBUS is already supplied (charger / PC / powered hub).
+  // If VBUS is already present, configure safe 10W (5V/2A) Buck charging and
+  // do NOT force OTG 5V boost against an external power source!
+  //
+  Status = MtkI2cRead (MT6375_TCPC_ADDR, TCPC_POWER_STATUS, &PwrStatus);
+  if (!EFI_ERROR (Status) && ((PwrStatus & TCPC_PWR_VBUS_PRESENT) != 0)) {
+    MtkI2cRmw (MT6375_PMU_ADDR, MT6375_REG_CHG_TOP1, MT6375_MSK_OTG_EN | MT6375_MSK_HZ, 0);
+    MtkI2cRmw (MT6375_PMU_ADDR, MT6375_REG_CHG_AICR, 0x7F, 78);  /* 2000 mA */
+    MtkI2cRmw (MT6375_PMU_ADDR, MT6375_REG_CHG_ICHG, 0x3F, 40);  /* 2000 mA (10W) */
+    MtkI2cRmw (MT6375_PMU_ADDR, MT6375_REG_CHG_TOP1, MT6375_MSK_CHG_EN | MT6375_MSK_BUCK_EN, MT6375_MSK_CHG_EN | MT6375_MSK_BUCK_EN);
+    DEBUG ((DEBUG_INFO, "MtkUsbDxe: external VBUS present (0x%02x) -> 10W Buck charge enabled, OTG boost skipped\n", PwrStatus));
+
+    /* Still release BC1.1 switch so powered USB-C hubs work in Host mode */
+    Base  = FixedPcdGet32 (PcdU2PhyBase) + U2PHY_COM_OFFSET;
+    Value = MmioRead32 (Base + U2PHY_USBPHYACR6);
+    Value &= ~(UINT32)PA6_RG_U2_BC11_SW_EN;
+    MmioWrite32 (Base + U2PHY_USBPHYACR6, Value);
+    return;
+  }
 
   //
   // TCPC: CC1/CC2 = Rp (the host advertises its power role).
@@ -553,8 +582,8 @@ MtkIppcHostEnable (
 }
 
 /**
-  Switch the U2 PHY to host mode (force IDDIG = 0), mirroring
-  u2_phy_instance_set_mode(PHY_MODE_USB_HOST).
+  Initialise, power on, and switch the U2 PHY to host mode, mirroring
+  u2_phy_instance_init() + u2_phy_instance_power_on() + u2_phy_instance_set_mode(HOST).
 **/
 STATIC
 VOID
@@ -565,15 +594,33 @@ MtkU2PhySetHostMode (
   UINTN   Base = FixedPcdGet32 (PcdU2PhyBase) + U2PHY_COM_OFFSET;
   UINT32  Value;
 
+  /* Release UART/suspend/device-mode overrides in U2PHYDTM0 */
+  Value  = MmioRead32 (Base + U2PHYDTM0);
+  Value &= ~(P2C_FORCE_UART_EN | P2C_FORCE_SUSPENDM | 0x0000FFFFU);
+  MmioWrite32 (Base + U2PHYDTM0, Value);
+
+  /* Enable USB20 PHY interrupt and OTG VBUS comparator, disable BC1.1 switch */
+  Value  = MmioRead32 (Base + U2PHY_USBPHYACR0);
+  Value |= PA0_RG_USB20_INTR_EN;
+  MmioWrite32 (Base + U2PHY_USBPHYACR0, Value);
+
+  Value  = MmioRead32 (Base + U2PHY_USBPHYACR6);
+  Value |= PA6_RG_U2_OTG_VBUSCMP_EN;
+  Value &= ~(UINT32)PA6_RG_U2_BC11_SW_EN;
+  MmioWrite32 (Base + U2PHY_USBPHYACR6, Value);
+
+  /* Power on OTG (VBUSVALID|AVALID, !SESSEND, !UART_EN) and force host IDDIG=0 */
   Value  = MmioRead32 (Base + U2PHYDTM1);
-  Value |= P2C_FORCE_IDDIG;
-  Value &= ~P2C_RG_IDDIG;
+  Value |= P2C_FORCE_IDDIG | P2C_RG_VBUSVALID | P2C_RG_AVALID;
+  Value &= ~(P2C_RG_IDDIG | P2C_RG_SESSEND | P2C_RG_UART_EN);
   MmioWrite32 (Base + U2PHYDTM1, Value);
 
   DEBUG ((
     DEBUG_INFO,
-    "MtkUsbDxe: U2 PHY DTM1=0x%08x (host mode)\n",
-    MmioRead32 (Base + U2PHYDTM1)
+    "MtkUsbDxe: U2 PHY DTM0=0x%08x DTM1=0x%08x ACR6=0x%08x (host mode)\n",
+    MmioRead32 (Base + U2PHYDTM0),
+    MmioRead32 (Base + U2PHYDTM1),
+    MmioRead32 (Base + U2PHY_USBPHYACR6)
     ));
 }
 

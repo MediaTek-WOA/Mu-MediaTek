@@ -905,37 +905,32 @@ MtkUfsLogPwrAttr (
 **/
 STATIC
 EFI_STATUS
-MtkUfsChangePwrModeHs (
-  VOID
+MtkUfsTryPwrModeHs (
+  IN UINT32  Gear,
+  IN UINT32  Lanes,
+  IN UINT32  HsSeries
   )
 {
   UINTN       Base;
   EFI_STATUS  Status;
   UINT32      Value;
+  UINT32      Upmcrs;
   UINT32      Retry;
 
   Base = mMtkUfsHcPrivate.UfsHcBase;
 
-  MtkUfsLogPwrAttr ("pwrmode", MTK_MIB_PA_PWRMODE);
-  MtkUfsLogPwrAttr ("hsseries", MTK_MIB_PA_HSSERIES);
-
-  MtkUfsDmeSet (MTK_MIB_PA_TXGEAR, 1);
-  MtkUfsDmeSet (MTK_MIB_PA_RXGEAR, 1);
-  MtkUfsDmeSet (MTK_MIB_PA_ACTIVETXDATALANES, 1);
-  MtkUfsDmeSet (MTK_MIB_PA_ACTIVERXDATALANES, 1);
+  MtkUfsDmeSet (MTK_MIB_PA_TXGEAR, Gear);
+  MtkUfsDmeSet (MTK_MIB_PA_RXGEAR, Gear);
+  MtkUfsDmeSet (MTK_MIB_PA_ACTIVETXDATALANES, Lanes);
+  MtkUfsDmeSet (MTK_MIB_PA_ACTIVERXDATALANES, Lanes);
   MtkUfsDmeSet (MTK_MIB_PA_TXTERMINATION, 1);
   MtkUfsDmeSet (MTK_MIB_PA_RXTERMINATION, 1);
-  MtkUfsDmeSet (MTK_MIB_PA_HSSERIES, MTK_UFS_HSSERIES_HS_G1);
+  MtkUfsDmeSet (MTK_MIB_PA_HSSERIES, HsSeries);
 
-  //
-  // Clear a stale UIC power-mode-completion status so the poll below only
-  // sees the change requested here.
-  //
   MmioWrite32 (Base + MTK_REG_UFS_IS, MTK_IS_UPMCS);
 
   Status = MtkUfsDmeSet (MTK_MIB_PA_PWRMODE, MTK_UFS_PWRMODE_HS);
   if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_WARN, "MtkUfsDxe: PA_PWRMODE=HS-G1 request failed: %r\n", Status));
     return Status;
   }
 
@@ -950,15 +945,48 @@ MtkUfsChangePwrModeHs (
   }
 
   if (Retry == 0) {
-    DEBUG ((DEBUG_WARN, "MtkUfsDxe: PA_PWRMODE change timed out\n"));
     return EFI_TIMEOUT;
   }
 
+  Upmcrs = (MmioRead32 (Base + MTK_REG_UFS_HCS) >> 8) & 0x7;
   DEBUG ((
-    DEBUG_INFO,
-    "MtkUfsDxe: PA_PWRMODE=HS-G1 done upmcrs=0x%x\n",
-    (MmioRead32 (Base + MTK_REG_UFS_HCS) >> 8) & 0x7
+    DEBUG_ERROR,
+    "MtkUfsDxe: HS-G%u %u-lane series=0x%x upmcrs=0x%x\n",
+    Gear,
+    Lanes,
+    HsSeries,
+    Upmcrs
     ));
+
+  // UPMCRS == 1 (PWR_LOCAL) or 2 (PWR_REMOTE) indicates link power mode change succeeded.
+  return ((Upmcrs == 1) || (Upmcrs == 2)) ? EFI_SUCCESS : EFI_DEVICE_ERROR;
+}
+
+STATIC
+EFI_STATUS
+MtkUfsChangePwrModeHs (
+  VOID
+  )
+{
+  EFI_STATUS  Status;
+
+  MtkUfsLogPwrAttr ("pwrmode", MTK_MIB_PA_PWRMODE);
+  MtkUfsLogPwrAttr ("hsseries", MTK_MIB_PA_HSSERIES);
+
+  // Try HS-G3 2-lane Rate B first (~1.4 GB/s), then HS-G3 1-lane, then proven HS-G1 1-lane.
+  Status = MtkUfsTryPwrModeHs (3, 2, 2);
+  if (EFI_ERROR (Status)) {
+    Status = MtkUfsTryPwrModeHs (3, 1, 2);
+  }
+  if (EFI_ERROR (Status)) {
+    Status = MtkUfsTryPwrModeHs (1, 1, MTK_UFS_HSSERIES_HS_G1);
+  }
+
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_WARN, "MtkUfsDxe: PA_PWRMODE HS change failed: %r\n", Status));
+    return Status;
+  }
+
   MtkUfsLogPwrAttr ("HS pwrmode", MTK_MIB_PA_PWRMODE);
   MtkUfsLogPwrAttr ("HS hsseries", MTK_MIB_PA_HSSERIES);
   MtkUfsLogPwrAttr ("HS txgear", MTK_MIB_PA_TXGEAR);

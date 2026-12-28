@@ -114,6 +114,7 @@ gMemoryDescriptor[] = {
   {"Res 0x312e4c000", 0x0312E4C000, 0x02D1B4000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
 
   // Register Regions
+  {"CPU DVFS",           0x000011B000, 0x00002000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
   {"GIC Distributor",    0x000C000000, 0x000040000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
   {"GIC Redistributors", 0x000C040000, 0x000200000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
   {"Top Ck Gen",         0x0010000000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},

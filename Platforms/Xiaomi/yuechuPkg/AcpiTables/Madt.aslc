@@ -24,7 +24,7 @@ typedef struct {
 
 #pragma pack ()
 
-#define YUECHU_GICC(i) {                                          \
+#define YUECHU_GICC(i, eff) {                                     \
     EFI_ACPI_6_3_GIC,                                            \
     sizeof (EFI_ACPI_6_3_GIC_STRUCTURE),                         \
     EFI_ACPI_RESERVED_WORD,                                      \
@@ -40,7 +40,7 @@ typedef struct {
     25,                                                          \
     0,                                                           \
     YUECHU_MPIDR (i),                                            \
-    0,                                                           \
+    (eff),                                                       \
     0,                                                           \
     0                                                            \
   }
@@ -56,14 +56,14 @@ YUECHU_MULTIPLE_APIC_DESCRIPTION_TABLE Madt = {
     0                                         // UINT32 Flags
   },
   {
-    YUECHU_GICC (0),
-    YUECHU_GICC (1),
-    YUECHU_GICC (2),
-    YUECHU_GICC (3),
-    YUECHU_GICC (4),
-    YUECHU_GICC (5),
-    YUECHU_GICC (6),
-    YUECHU_GICC (7)
+    YUECHU_GICC (0, 0),
+    YUECHU_GICC (1, 0),
+    YUECHU_GICC (2, 0),
+    YUECHU_GICC (3, 0),
+    YUECHU_GICC (4, 1),
+    YUECHU_GICC (5, 1),
+    YUECHU_GICC (6, 1),
+    YUECHU_GICC (7, 2)
   },
   {
     EFI_ACPI_6_3_GICD,                        // UINT8  Type

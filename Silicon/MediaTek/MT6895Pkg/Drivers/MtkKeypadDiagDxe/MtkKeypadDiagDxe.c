@@ -1,5 +1,5 @@
 /** @file
-  Pearl UEFI keypad input test.
+  MT6895 UEFI keypad input test.
 
   The real keypad driver is produced by KeypadDeviceDxe/KeypadDxe.  This test
   application only reads the UEFI console input protocol, so seeing scan codes
@@ -19,7 +19,7 @@
 
 EFI_STATUS
 EFIAPI
-PearlKeypadEntryPoint (
+MtkKeypadDiagEntryPoint (
   IN EFI_HANDLE        ImageHandle,
   IN EFI_SYSTEM_TABLE  *SystemTable
   )
@@ -27,7 +27,7 @@ PearlKeypadEntryPoint (
   EFI_STATUS    Status;
   EFI_INPUT_KEY Key;
 
-  Print (L"\r\n===== Pearl keypad UEFI input test =====\r\n");
+  Print (L"\r\n===== MT6895 keypad UEFI input test =====\r\n");
   Print (L"Press Volume Down, Volume Up and Power (short press).\r\n\r\n");
 
   for (;;) {

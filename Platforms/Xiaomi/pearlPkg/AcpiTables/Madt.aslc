@@ -24,7 +24,7 @@ typedef struct {
 
 #pragma pack ()
 
-#define PEARL_GICC(i) {                                          \
+#define PEARL_GICC(i, eff) {                                     \
     EFI_ACPI_6_3_GIC,                                            \
     sizeof (EFI_ACPI_6_3_GIC_STRUCTURE),                         \
     EFI_ACPI_RESERVED_WORD,                                      \
@@ -40,7 +40,7 @@ typedef struct {
     25,                                                          \
     0,                                                           \
     PEARL_MPIDR (i),                                             \
-    0,                                                           \
+    (eff),                                                       \
     0,                                                           \
     0                                                            \
   }
@@ -56,7 +56,14 @@ PEARL_MULTIPLE_APIC_DESCRIPTION_TABLE Madt = {
     0                                         // UINT32 Flags
   },
   {
-    PEARL_GICC (0)
+    PEARL_GICC (0, 0),
+    PEARL_GICC (1, 0),
+    PEARL_GICC (2, 0),
+    PEARL_GICC (3, 0),
+    PEARL_GICC (4, 1),
+    PEARL_GICC (5, 1),
+    PEARL_GICC (6, 1),
+    PEARL_GICC (7, 2)
   },
   {
     EFI_ACPI_6_3_GICD,                        // UINT8  Type

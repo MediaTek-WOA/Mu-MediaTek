@@ -12,10 +12,10 @@
 #define OVL_CONST_BLEND                BIT28
 
 //
-// pearl display overlay bases (disp_ovl0 / disp_ovl0_2l, mainline mt6895.dtsi)
+// MT6895 display overlay bases (disp_ovl0 / disp_ovl0_2l, mainline mt6895.dtsi)
 //
-#define PEARL_OVL0_BASE                0x14002000
-#define PEARL_OVL0_2L_BASE             0x14003000
+#define MT6895_OVL0_BASE               0x14002000
+#define MT6895_OVL0_2L_BASE            0x14003000
 
 //
 // MTK display OVL register layout (shared by the mt6789/mt6895/mt8183
