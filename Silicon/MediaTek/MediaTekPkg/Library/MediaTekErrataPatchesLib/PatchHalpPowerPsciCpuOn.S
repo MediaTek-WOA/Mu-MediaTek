@@ -59,6 +59,30 @@ MtkPatchHalpPowerPsciCpuOn:
     movz    w12, #0x03e0
     movk    w12, #0xaa09, lsl #16
 
+    // Signature B (Win11 25H2 26200.8037 / WinPE 28000) at HalpPowerPsciCpuOn + 0x1c:
+    //   +0x00: mov  x3, x2           (0xaa0203e3)
+    //   +0x04: tbnz w9, #0, +0xc     (0x37000069)
+    //   +0x08: ldr  w0, +0x4c        (0x18000260)
+    //   +0x0c: b    +0x3c            (0x1400000f)
+    //   +0x10: ldr  x2, [x1]         (0xf9400022)
+    //   +0x14: mov  x1, x8           (0xaa0803e1)
+    stp     x14, x15, [sp, #-0x10]!
+
+    movz    x13, #0x03e3
+    movk    x13, #0xaa02, lsl #16
+    movk    x13, #0x0069, lsl #32
+    movk    x13, #0x3700, lsl #48
+
+    movz    x14, #0x0260
+    movk    x14, #0x1800, lsl #16
+    movk    x14, #0x000f, lsl #32
+    movk    x14, #0x1400, lsl #48
+
+    movz    x15, #0x0022
+    movk    x15, #0xf940, lsl #16
+    movk    x15, #0x03e1, lsl #32
+    movk    x15, #0xaa08, lsl #48
+
 .Lnext_mod:
     ldr     x5, [x7, #0x30]       // DllBase
     ldr     w4, [x7, #0x40]       // SizeOfImage
@@ -73,21 +97,34 @@ MtkPatchHalpPowerPsciCpuOn:
     b.hs    .Ladvance_mod
     ldr     x2, [x5]
     cmp     x2, x6
-    b.ne    .Lstep
+    b.ne    .Lcheck_b
     ldr     w2, [x5, #0x08]
     cmp     w2, w8
-    b.ne    .Lstep
+    b.ne    .Lcheck_b
     ldr     x2, [x5, #0x14]
     cmp     x2, x11
-    b.ne    .Lstep
+    b.ne    .Lcheck_b
     ldr     w2, [x5, #0x1c]
     cmp     w2, w12
-    b.ne    .Lstep
+    b.ne    .Lcheck_b
+    sub     x2, x5, #0x10
+    b       .Lapply_patch
 
-    // Match found! Keep pacibsp at [x5 - 0x14], patch [x5 - 0x10]:
+.Lcheck_b:
+    cmp     x2, x13
+    b.ne    .Lstep
+    ldr     x2, [x5, #0x08]
+    cmp     x2, x14
+    b.ne    .Lstep
+    ldr     x2, [x5, #0x10]
+    cmp     x2, x15
+    b.ne    .Lstep
+    sub     x2, x5, #0x18
+
+.Lapply_patch:
+    // Match found! Keep pacibsp at func+0x00, patch func+0x04:
     //   mov w0, #0  (0x52800000)
     //   ret         (0xd65f03c0)
-    sub     x2, x5, #0x10
     movz    w3, #0x0000
     movk    w3, #0x5280, lsl #16
     str     w3, [x2]
@@ -115,6 +152,7 @@ MtkPatchHalpPowerPsciCpuOn:
     b.ne    .Lnext_mod
 
 .Ldone:
+    ldp     x14, x15, [sp], #0x10
     ldp     x12, x13, [sp], #0x10
     ldp     x10, x11, [sp], #0x10
     ldp     x8, x9, [sp], #0x10
