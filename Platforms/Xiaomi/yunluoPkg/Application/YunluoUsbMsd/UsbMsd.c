@@ -5,6 +5,44 @@
 #include <Library/DevicePathLib.h>
 #include <Library/TimerLib.h>
 
+STATIC
+EFI_STATUS
+ConnectUfsControllers (
+  VOID
+  )
+{
+  EFI_HANDLE *Handles;
+  UINTN      Count;
+  UINTN      Index;
+  EFI_STATUS Status;
+  EFI_STATUS Result;
+
+  Handles = NULL;
+  Count = 0;
+  Status = gBS->LocateHandleBuffer (ByProtocol, &gEdkiiUfsHostControllerProtocolGuid,
+                                   NULL, &Count, &Handles);
+  if (EFI_ERROR (Status)) {
+    Print (L"USB MSD: UFS host enumeration failed: %r\n", Status);
+    return Status;
+  }
+
+  Result = EFI_NOT_FOUND;
+  for (Index = 0; Index < Count; Index++) {
+    // Bind UfsPassThru -> ScsiBus -> ScsiDisk before looking for LUN2 Block I/O.
+    // Merely dispatching these DXE drivers does not create their disk handles.
+    Status = gBS->ConnectController (Handles[Index], NULL, NULL, TRUE);
+    Print (L"USB MSD: UFS controller %u connection: %r\n", (UINT32)Index, Status);
+    if (!EFI_ERROR (Status)) {
+      Result = EFI_SUCCESS;
+    } else if (EFI_ERROR (Result)) {
+      Result = Status;
+    }
+  }
+
+  FreePool (Handles);
+  return Result;
+}
+
 STATIC EFI_STATUS FindLun2 (USB_MSD *M)
 {
   EFI_HANDLE *Handles=NULL;
@@ -49,11 +87,19 @@ STATIC EFI_STATUS FindLun2 (USB_MSD *M)
 EFI_STATUS YunluoRunUsbMassStorage (VOID)
 {
   USB_MSD M;
-  EFI_STATUS Status;
+  EFI_STATUS Status,ConnectionStatus;
   EFI_INPUT_KEY Key;
   UINTN Alignment,Polls=0;
   ZeroMem(&M,sizeof(M));
+  Print(L"\nUSB MSD: application entered.\n");
   Status=FindLun2(&M);
+  if (Status==EFI_NOT_FOUND) {
+    ConnectionStatus=ConnectUfsControllers();
+    /* CoreConnectController can report NOT_FOUND for an already bound parent
+     * even when its recursive child connections created the missing disk. */
+    Status=FindLun2(&M);
+    if (Status==EFI_NOT_FOUND && EFI_ERROR(ConnectionStatus)) Status=ConnectionStatus;
+  }
   if (EFI_ERROR(Status)) { Print(L"USB MSD: physical UFS LUN2 unavailable: %r\n",Status);return Status; }
   Alignment=MAX((UINTN)M.Disk->Media->IoAlign,(UINTN)64);
   Alignment=MAX(Alignment,(UINTN)M.ScsiIo->IoAlign);
@@ -61,6 +107,8 @@ EFI_STATUS YunluoRunUsbMassStorage (VOID)
   M.Allocation=AllocatePool(MSD_BUFFER_SIZE+Alignment-1);
   if (!M.Allocation) return EFI_OUT_OF_RESOURCES;
   M.Data=(UINT8 *)ALIGN_VALUE((UINTN)M.Allocation,Alignment);
+  M.GptStorage=AllocatePool(MTK_GPT_STORAGE_BYTES);
+  MsdGptInit(&M);
   Print(L"\nUSB Mass Storage - physical UFS LUN2\n");
   Print(L"%lu blocks, %u bytes/block, %s\n",M.Disk->Media->LastBlock+1,
         M.Disk->Media->BlockSize,M.Disk->Media->ReadOnly?L"read-only":L"read/write");
@@ -81,7 +129,7 @@ EFI_STATUS YunluoRunUsbMassStorage (VOID)
       CpuPause();
     }
   }
-  MusbStop();FreePool(M.Allocation);
+  MusbStop();if (M.GptStorage) FreePool(M.GptStorage);FreePool(M.Allocation);
   Print(L"USB MSD stopped: %r; read %lu bytes, written %lu bytes\n",Status,M.ReadBytes,M.WrittenBytes);
   if (M.WrittenBytes) {
     EFI_STATUS Reconnect;

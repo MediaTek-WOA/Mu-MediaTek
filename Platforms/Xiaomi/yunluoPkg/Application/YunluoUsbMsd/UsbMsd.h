@@ -9,6 +9,7 @@
 #include <Library/MemoryAllocationLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
+#include <Library/MtkGptCompat.h>
 
 #define MSD_BUFFER_SIZE 65536U
 #define MSD_PACKET_SIZE 512U
@@ -22,6 +23,8 @@ typedef struct {
   UINT32 MediaId;
   UINT8 *Data;
   VOID *Allocation;
+  MTK_GPT_COMPAT Gpt;
+  UINT8 *GptStorage;
   UINT8 SenseKey, Asc, Ascq;
   BOOLEAN UnitAttentionPending;
   UINT8 UnitAttentionAsc, UnitAttentionAscq;
@@ -59,6 +62,7 @@ BOOLEAN ScsiReadChunk (USB_MSD *M);
 BOOLEAN ScsiWriteChunk (USB_MSD *M);
 BOOLEAN ScsiFlush (USB_MSD *M);
 EFI_STATUS MsdSynchronizeCache (USB_MSD *M);
+VOID MsdGptInit (USB_MSD *M);
 VOID BotReset (USB_MSD *M);
 VOID BotClassReset (USB_MSD *M);
 VOID BotClearHalt (USB_MSD *M, BOOLEAN In);

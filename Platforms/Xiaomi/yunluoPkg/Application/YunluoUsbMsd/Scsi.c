@@ -3,7 +3,24 @@
  * USB LUN0 maps directly to physical UFS LUN2. Sector contents are unchanged.
  */
 #include "UsbMsd.h"
-#include "GptGuard.h"
+
+VOID MsdGptInit (USB_MSD *M)
+{
+  unsigned long long Lba;
+  unsigned int Blocks;
+  UINT32 Block;
+  EFI_STATUS Status;
+  ZeroMem (&M->Gpt, sizeof (M->Gpt));
+  if (!M->GptStorage || !M->Disk || !M->Disk->Media) return;
+  Block = M->Disk->Media->BlockSize;
+  if (!mtk_gpt_init (&M->Gpt, M->GptStorage, Block, M->Disk->Media->LastBlock)) return;
+  while (mtk_gpt_next_read (&M->Gpt, &Lba, &Blocks)) {
+    UINT32 Bytes = Blocks * Block;
+    if (Bytes > MSD_BUFFER_SIZE) { mtk_gpt_supply (&M->Gpt, NULL, 0, 0); continue; }
+    Status = M->Disk->ReadBlocks (M->Disk, M->MediaId, Lba, Bytes, M->Data);
+    mtk_gpt_supply (&M->Gpt, M->Data, Bytes, !EFI_ERROR (Status));
+  }
+}
 
 VOID ScsiSense (USB_MSD *M, UINT8 Key, UINT8 Asc, UINT8 Ascq)
 {
@@ -24,7 +41,10 @@ STATIC VOID ObserveMediaChange (USB_MSD *M)
     /* Adopt an unchanged geometry once. A new geometry requires a fresh
      * USB session and therefore keeps reporting the unresolved change. */
     if (M->Disk->Media->BlockSize==M->BlockSize &&
-        M->Disk->Media->LastBlock==M->LastBlock) M->MediaId=M->Disk->Media->MediaId;
+        M->Disk->Media->LastBlock==M->LastBlock) {
+      M->MediaId=M->Disk->Media->MediaId;
+      MsdGptInit(M);
+    }
     ScsiUnitAttention(M,0x28,0);
   }
 }
@@ -220,6 +240,7 @@ BOOLEAN ScsiReadChunk (USB_MSD *M)
   if (EFI_ERROR(M->Disk->ReadBlocks(M->Disk,M->MediaId,M->Lba,Bytes,M->Data))) {
     ScsiSense(M,3,0x11,0);return FALSE;
   }
+  mtk_gpt_patch_read(&M->Gpt,M->Data,Bytes,M->Lba);
   M->Lba+=Bytes/Block;M->ChunkLength=MIN(Bytes,M->Remaining);M->ChunkPosition=0;
   return TRUE;
 }
@@ -229,13 +250,7 @@ BOOLEAN ScsiWriteChunk (USB_MSD *M)
   UINT32 Bytes=M->ChunkPosition;
   if (!Ready(M)) return FALSE;
   if (Bytes==0 || Bytes%M->Disk->Media->BlockSize) { ScsiSense(M,5,0x24,0);return FALSE; }
-  if (!MsdGptWriteAllow(M->Data,Bytes,M->Lba,M->Disk->Media->BlockSize,M->Disk->Media->LastBlock)) {
-    /* Silently succeed without touching media (matching yunluo_ufs/yuechu)
-     * so Windows partmgr.sys does not mark the disk RO/offline or corrupt GPT. */
-    M->Lba+=Bytes/M->Disk->Media->BlockSize;
-    M->Residue-=Bytes;M->ChunkPosition=0;
-    return TRUE;
-  }
+  mtk_gpt_on_write(&M->Gpt,M->Data,Bytes,M->Lba);
   if (EFI_ERROR(M->Disk->WriteBlocks(M->Disk,M->MediaId,M->Lba,Bytes,M->Data))) {
     ScsiSense(M,3,0x0c,2);return FALSE;
   }
