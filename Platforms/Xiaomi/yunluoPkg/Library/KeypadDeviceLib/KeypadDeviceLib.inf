@@ -14,12 +14,13 @@
   MdePkg/MdePkg.dec
   MediaTekPkg/MediaTekPkg.dec
   SiliciumPkg/SiliciumPkg.dec
+  yunluoPkg/yunluo.dec
 
 [LibraryClasses]
   BaseMemoryLib
+  IoLib
   UefiBootServicesTableLib
   DebugLib
 
 [Protocols]
-  gMediaTekGpioProtocolGuid
   gMediaTekPmicProtocolGuid

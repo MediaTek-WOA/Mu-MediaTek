@@ -78,9 +78,10 @@ GpioGetState(
   if (Pin > gPlatformInfo.MaxPin)
     return EFI_INVALID_PARAMETER;
 
-  // Read Pin State
+  // The MediaTek DIR bit is 0 for input and 1 for output. Input keys must
+  // sample DIN, not the output latch (DOUT), which does not follow a press.
   GpioGetDir (Pin, &Direction);
-  Value = GpioRead ((Direction ? gPlatformInfo.DataInOffset : gPlatformInfo.DataOutOffset) + PIN_OFFSET(Pin));
+  Value = GpioRead ((Direction ? gPlatformInfo.DataOutOffset : gPlatformInfo.DataInOffset) + PIN_OFFSET(Pin));
   *State = !!(Value & (1 << (Pin % 32)));
 
   return EFI_SUCCESS;

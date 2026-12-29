@@ -1,6 +1,6 @@
 /** @file
-  Redmi Pad key wiring, based on the upstream MT6789 reference key library.
-  Power was observed in the earlier port; both volume mappings need a matched run.
+  Redmi Pad keys: Volume Down is AP KPD MEM1 bit 0 (stock DT and historical
+  yunluo captures); Power and Volume Up use the PMIC key protocol.
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/
 
@@ -12,15 +12,14 @@
 #include <Library/DebugLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 
-#include <Protocol/MtkGpio.h>
+#include <Library/YunluoKeys.h>
 #include <Protocol/MtkPmic.h>
 
-MTK_GPIO_PROTOCOL *mGpioProtocol;
 MTK_PMIC_PROTOCOL *mPmicProtocol;
 
 typedef enum {
   KEY_TYPE_UNKNOWN,
-  KEY_TYPE_GPIO,
+  KEY_TYPE_KPD,
   KEY_TYPE_PMIC,
 } KEY_TYPE;
 
@@ -227,13 +226,6 @@ KeypadDeviceConstructor ()
     KeypadInitializeKeyContextPrivate(KeyList[Index]);
   }
 
-  // Locate Gpio Protocol
-  Status = gBS->LocateProtocol (&gMediaTekGpioProtocolGuid, NULL, (VOID *)&mGpioProtocol);
-  if (EFI_ERROR (Status)) {
-    DEBUG ((EFI_D_ERROR, "Failed to Locate GPIO Protocol! Status = %r\n", Status));
-    return RETURN_NOT_FOUND;
-  }
-
   // Locate Pmic Protocol
   Status = gBS->LocateProtocol (&gMediaTekPmicProtocolGuid, NULL, (VOID *)&mPmicProtocol);
   if (EFI_ERROR (Status)) {
@@ -249,8 +241,9 @@ KeypadDeviceConstructor ()
 
   /// Volume Down Button
   StaticContext       = KeypadKeyCodeToKeyContext (116);
-  StaticContext->Type = KEY_TYPE_GPIO;
-  StaticContext->Pin = 66;
+  StaticContext->Type = KEY_TYPE_KPD;
+  StaticContext->Pin = 0;
+  YunluoEnableKeypad ();
 
   /// Power Button
   StaticContext       = KeypadKeyCodeToKeyContext (117);
@@ -282,10 +275,9 @@ KeypadDeviceGetKeys (
   KEYPAD_RETURN_API      *KeypadReturnApi,
   UINT64                  Delta)
 {
-  EFI_STATUS Status    = EFI_SUCCESS;
-  BOOLEAN     IsPressed = FALSE;
+  BOOLEAN IsPressed = FALSE;
 
-  if (mGpioProtocol == NULL || mPmicProtocol == NULL) {
+  if (mPmicProtocol == NULL) {
     return EFI_SUCCESS;
   }
 
@@ -300,13 +292,8 @@ KeypadDeviceGetKeys (
       } else {
         continue;
       }
-    } else if (Context->Type == KEY_TYPE_GPIO) {
-      Status = mGpioProtocol->GetState (Context->Pin, &IsPressed);
-      if (EFI_ERROR (Status)) {
-        return Status;
-      }
-
-      IsPressed = !IsPressed;
+    } else if (Context->Type == KEY_TYPE_KPD) {
+      IsPressed = YunluoVolumeDownFromMem1 (YunluoReadKeypadMem1 ());
     } else {
       continue;
     }

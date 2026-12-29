@@ -14,16 +14,17 @@
   MdePkg/MdePkg.dec
   MdeModulePkg/MdeModulePkg.dec
   MsCorePkg/MsCorePkg.dec
-  MediaTekPkg/MediaTekPkg.dec
+  yunluoPkg/yunluo.dec
 
 [Protocols]
   gEfiFirmwareVolume2ProtocolGuid
-  gMediaTekPmicProtocolGuid
 
 [LibraryClasses]
   BaseMemoryLib
   DebugLib
   DevicePathLib
+  IoLib
   MemoryAllocationLib
+  UefiBootManagerLib
   UefiBootServicesTableLib
   UefiLib

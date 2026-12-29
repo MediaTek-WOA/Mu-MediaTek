@@ -286,6 +286,116 @@ GetFrameBufferMemory (
   return EFI_SUCCESS;
 }
 
+//
+// yunluo preloader/LK configures ramoops with the following kernel parameters
+// (also present in the stock Android dmesg):
+//   ramoops.mem_address=0x48090000 ramoops.mem_size=0xe0000
+//   ramoops.pmsg_size=0x10000      ramoops.console_size=0x40000
+// With the kernel's default 0x1000 ftrace zone and record size, the dump
+// zones occupy 0x00000..0x8efff, console is 0x4811f000..0x4815efff, ftrace is
+// 0x4815f000..0x4815ffff and pmsg is 0x48160000..0x4816ffff.
+//
+// The kernel's persistent_ram_buffer is {sig, start, size}.  start is an
+// offset inside the data area and size is the total used size including that
+// start offset.  The console zone's first 0x11000 bytes can lose data across
+// reset, so both writes begin at a clean offset; the pmsg zone starts at
+// 0x1000 for the same reason.
+//
+#define YUNLUO_RAMOOPS_SIGNATURE       0x43474244U  // "DBGC"
+#define YUNLUO_RAMOOPS_CONSOLE_ADDRESS 0x004811F000ULL
+#define YUNLUO_RAMOOPS_CONSOLE_SIZE    0x00040000U
+#define YUNLUO_RAMOOPS_CONSOLE_OFFSET  0x00011000U
+#define YUNLUO_RAMOOPS_PMSG_ADDRESS    0x0048160000ULL
+#define YUNLUO_RAMOOPS_PMSG_SIZE       0x00010000U
+#define YUNLUO_RAMOOPS_PMSG_OFFSET     0x00001000U
+
+typedef struct {
+  UINT32  Sig;
+  UINT32  Start;
+  UINT32  Size;
+} YUNLUO_RAMOOPS_BUFFER;
+
+STATIC
+VOID
+YunluoRamoopsAppend (
+  IN EFI_PHYSICAL_ADDRESS Zone,
+  IN UINT32               ZoneSize,
+  IN UINT32               LogOffset,
+  IN CONST UINT8          *Buffer,
+  IN UINTN                NumberOfBytes
+  )
+{
+  volatile YUNLUO_RAMOOPS_BUFFER *Ram;
+  volatile UINT8                 *Data;
+  UINTN                           Capacity;
+  UINTN                           OldSize;
+  UINTN                           Keep;
+  BOOLEAN                         Compacted;
+
+  Ram      = (volatile YUNLUO_RAMOOPS_BUFFER *)(UINTN)Zone;
+  Capacity = ZoneSize - sizeof (YUNLUO_RAMOOPS_BUFFER) - LogOffset;
+  Data     = (volatile UINT8 *)(Ram + 1) + LogOffset;
+
+  // Restart the log at the SEC banner ("Project Silicium for ...") so a new
+  // boot does not append to the previous boot's record.  Write the signature
+  // last so it covers a consistent start/size pair.
+  if ((Ram->Sig != YUNLUO_RAMOOPS_SIGNATURE) ||
+      (Ram->Start != LogOffset) ||
+      (Ram->Size > LogOffset + Capacity) ||
+      ((NumberOfBytes >= 8) && (CompareMem (Buffer, "Project ", 8) == 0)))
+  {
+    Ram->Start = LogOffset;
+    Ram->Size  = LogOffset;
+    Ram->Sig   = YUNLUO_RAMOOPS_SIGNATURE;
+  }
+
+  if (NumberOfBytes > Capacity) {
+    Buffer        += NumberOfBytes - Capacity;
+    NumberOfBytes  = Capacity;
+  }
+
+  OldSize   = Ram->Size - LogOffset;
+  Compacted = (OldSize + NumberOfBytes > Capacity);
+
+  if (Compacted) {
+    Keep = Capacity / 2;
+    CopyMem ((VOID *)Data, (VOID *)(Data + OldSize - Keep), Keep);
+    OldSize = Keep;
+  }
+
+  CopyMem ((VOID *)(Data + OldSize), Buffer, NumberOfBytes);
+  Ram->Size = (UINT32)(LogOffset + OldSize + NumberOfBytes);
+
+  WriteBackInvalidateDataCacheRange ((VOID *)Ram, sizeof (YUNLUO_RAMOOPS_BUFFER));
+  WriteBackInvalidateDataCacheRange (
+    (VOID *)(Compacted ? Data : Data + OldSize),
+    Compacted ? OldSize + NumberOfBytes : NumberOfBytes
+    );
+}
+
+STATIC
+VOID
+YunluoPstoreWrite (
+  IN CONST UINT8  *Buffer,
+  IN UINTN         NumberOfBytes
+  )
+{
+  YunluoRamoopsAppend (
+    YUNLUO_RAMOOPS_CONSOLE_ADDRESS,
+    YUNLUO_RAMOOPS_CONSOLE_SIZE,
+    YUNLUO_RAMOOPS_CONSOLE_OFFSET,
+    Buffer,
+    NumberOfBytes
+    );
+  YunluoRamoopsAppend (
+    YUNLUO_RAMOOPS_PMSG_ADDRESS,
+    YUNLUO_RAMOOPS_PMSG_SIZE,
+    YUNLUO_RAMOOPS_PMSG_OFFSET,
+    Buffer,
+    NumberOfBytes
+    );
+}
+
 UINTN
 EFIAPI
 SerialPortWrite (
@@ -295,6 +405,11 @@ SerialPortWrite (
   EFI_STATUS           Status;
   EFI_PHYSICAL_ADDRESS FbBase;
   UINT64               FbLength;
+
+  // Mirror the complete UEFI DEBUG/exception stream to pstore before touching
+  // the framebuffer.  If an exception occurs, this is the only surviving copy
+  // of the register dump shown on the panel.
+  YunluoPstoreWrite (Buffer, NumberOfBytes);
 
   // Get Frame Buffer Memory
   Status = GetFrameBufferMemory (&FbBase, &FbLength);
