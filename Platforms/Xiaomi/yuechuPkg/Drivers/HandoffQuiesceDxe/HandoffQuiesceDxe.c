@@ -113,6 +113,129 @@ BoostCpuFreq (
   }
 }
 
+STATIC
+VOID
+YuechuUsbHostFixup (
+  VOID
+  )
+{
+  UINTN   Perao = 0x11036040U;
+  UINTN   Ippc  = 0x11203E00U;
+  UINTN   U2Com = 0x11E40300U;
+  UINTN   Xhci  = 0x11200000U;
+  UINT32  Val;
+  UINT32  T;
+
+  // Ensure PERICFG_AO USB gates are unmasked (0 = enabled).
+  Val  = MmioRead32 (Perao);
+  Val &= ~((1U << 8) | (1U << 10) | (1U << 11));
+  MmioWrite32 (Perao, Val);
+  gBS->Stall (100);
+
+  // If XHCI is still held in reset (direct reboot from Android without fastboot),
+  // pulse IPPC_IP_PW_CTRL0 BIT0 (SW_RST) and bring U2 port 0 up in Host mode.
+  if (((MmioRead32 (Ippc + 0x00U) & 1U) != 0) || (MmioRead32 (Xhci + 0x00U) == 0)) {
+    Val = MmioRead32 (Ippc + 0x00U);
+    MmioWrite32 (Ippc + 0x00U, Val | 1U);
+    gBS->Stall (50);
+    MmioWrite32 (Ippc + 0x00U, Val & ~1U);
+    gBS->Stall (50);
+
+    // Power down device IP, power on host IP.
+    MmioWrite32 (Ippc + 0x08U, MmioRead32 (Ippc + 0x08U) | 1U);
+    MmioWrite32 (Ippc + 0x04U, MmioRead32 (Ippc + 0x04U) & ~1U);
+
+    // Enable U2 port 0 in Host mode.
+    Val  = MmioRead32 (Ippc + 0x50U);
+    Val &= ~((1U << 1) | (1U << 0)); // !PDN, !DIS
+    Val |= (1U << 2);                // HOST_SEL
+    MmioWrite32 (Ippc + 0x50U, Val);
+
+    for (T = 0; T < 200; T++) {
+      if ((MmioRead32 (Ippc + 0x10U) & ((1U << 0) | (1U << 8) | (1U << 10) | (1U << 11))) ==
+          ((1U << 0) | (1U << 8) | (1U << 10) | (1U << 11)))
+      {
+        break;
+      }
+
+      gBS->Stall (100);
+    }
+  }
+
+  // Xiaomi Civi 3 (yuechu) USB 2.0 High-Speed PHY tuning from live yuechu.dts (u2port0@11e40000):
+  //   USBPHYACR0 (+0x00): RG_USB20_INTR_EN (bit 5)
+  //   USBPHYACR1 (+0x04): eye-vrt=7 (bits[14:12]), eye-term=3 (bits[10:8])
+  //   USBPHYACR6 (+0x18): rev6=2 (bits[31:30]), OTG_VBUSCMP_EN (bit 20),
+  //                       !BC11_SW_EN (bit 23), discth=0xB (bits[7:4])
+  Val  = MmioRead32 (U2Com + 0x00U);
+  Val |= (1U << 5);
+  MmioWrite32 (U2Com + 0x00U, Val);
+
+  Val  = MmioRead32 (U2Com + 0x04U);
+  Val &= ~((0x7U << 12) | (0x7U << 8));
+  Val |= (7U << 12) | (3U << 8);
+  MmioWrite32 (U2Com + 0x04U, Val);
+
+  // Release forced device/suspend/UART bits in U2PHYDTM0 (matching phy-mtk-xsphy)
+  Val  = MmioRead32 (U2Com + 0x68U);
+  Val &= 0xFB41C303U;
+  MmioWrite32 (U2Com + 0x68U, Val);
+
+  Val  = MmioRead32 (U2Com + 0x18U);
+  Val &= ~((0x3U << 30) | (1U << 23) | (0xFU << 4));
+  Val |= (2U << 30) | (1U << 20) | (0xBU << 4);
+  MmioWrite32 (U2Com + 0x18U, Val);
+
+  Val  = MmioRead32 (U2Com + 0x6CU);
+  Val |= (1U << 9) | (1U << 5) | (1U << 2);
+  Val &= ~((1U << 1) | (1U << 4) | (1U << 16));
+  MmioWrite32 (U2Com + 0x6CU, Val);
+
+  // Run xsphy High-Speed TX slew-rate calibration (u2_phy_slew_rate_calibrate)
+  {
+    UINTN   FmBase = 0x11E40100U;
+    UINT32  FmVal  = 0;
+    UINT32  SrVal  = 3U;
+
+    MmioWrite32 (U2Com + 0x14U, MmioRead32 (U2Com + 0x14U) | (1U << 15));
+    gBS->Stall (1000);
+    MmioWrite32 (FmBase + 0x10U, MmioRead32 (FmBase + 0x10U) | (1U << 8));
+    MmioWrite32 (FmBase + 0x00U, (MmioRead32 (FmBase + 0x00U) & 0xFF000000U) | 0x400U);
+    MmioWrite32 (FmBase + 0x00U, MmioRead32 (FmBase + 0x00U) | (1U << 24));
+
+    for (T = 0; T < 200; T++) {
+      if ((MmioRead32 (FmBase + 0x10U) & 1U) != 0) {
+        break;
+      }
+
+      gBS->Stall (10);
+    }
+
+    FmVal = MmioRead32 (FmBase + 0x0CU);
+    MmioWrite32 (FmBase + 0x00U, MmioRead32 (FmBase + 0x00U) & ~(1U << 24));
+    MmioWrite32 (FmBase + 0x10U, MmioRead32 (FmBase + 0x10U) & ~(1U << 8));
+
+    if (FmVal != 0) {
+      SrVal = (((26U * 28U * 1024U) / FmVal) + 500U) / 1000U;
+      SrVal &= 0x7U;
+    }
+
+    Val  = MmioRead32 (U2Com + 0x14U);
+    Val &= ~((0x7U << 12) | (1U << 15));
+    Val |= (SrVal << 12);
+    MmioWrite32 (U2Com + 0x14U, Val);
+    DEBUG ((
+      DEBUG_ERROR,
+      "YUECHU-U2HS: fm=%u sr=%u acr1=0x%08x acr5=0x%08x acr6=0x%08x\n",
+      FmVal,
+      SrVal,
+      MmioRead32 (U2Com + 0x04U),
+      MmioRead32 (U2Com + 0x14U),
+      MmioRead32 (U2Com + 0x18U)
+      ));
+  }
+}
+
 // MT6895 PMIF SPMI (SWINF2) to power on MT6368 VTP (3.0V touch AVDD) and VRF18_AIF (1.8V IOVDD)
 #define PMIF_BASE_ADDR           0x1C804000U
 #define PMIF_SWINF2_ACC          0x0880U
@@ -262,6 +385,7 @@ HandoffQuiesceEntryPoint (
 
   DEBUG ((DEBUG_ERROR, "QUIESCE: running on mpidr=0x%lx\n", ArmReadMpidr ()));
   BoostCpuFreq ();
+  YuechuUsbHostFixup ();
   EnableTouchPower ();
 
   Event  = NULL;

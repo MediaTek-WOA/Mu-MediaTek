@@ -41,7 +41,7 @@ FV = FVMAIN_COMPACT
 [FV.FvMain]
 FvNameGuid         = 7E85ABFF-9B5C-48F1-8EBA-89B54981C6C9
 BlockSize          = 0x1000
-NumBlocks          = 0        # This FV gets compressed so make it just big enough
+NumBlocks          = 0x440    # 0x440000 bytes; fits both DEBUG (~0x40ced8) and RELEASE with Mt6895GpuDxe
 FvAlignment        = 8        # FV alignment and FV attributes setting.
 ERASE_POLARITY     = 1
 MEMORY_MAPPED      = TRUE
@@ -73,6 +73,9 @@ READ_LOCK_STATUS   = TRUE
   INF MdeModulePkg/Universal/Acpi/AcpiTableDxe/AcpiTableDxe.inf
   INF MdeModulePkg/Universal/Acpi/AcpiPlatformDxe/AcpiPlatformDxe.inf
   INF RuleOverride = ACPITABLE yuechuPkg/AcpiTables/AcpiTables.inf
+
+  # Mali-G610 Phase 0A power/clock probe (does not start the CSF MCU).
+  INF MT6895Pkg/Drivers/Mt6895GpuDxe/Mt6895GpuDxe.inf
 
   # UEFI Shell for UFS/FAT and Windows PE diagnostics.
   INF ShellPkg/Application/Shell/Shell.inf

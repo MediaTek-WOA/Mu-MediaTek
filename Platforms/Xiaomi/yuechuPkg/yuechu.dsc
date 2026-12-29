@@ -187,6 +187,13 @@
   yuechuPkg/Drivers/HandoffQuiesceDxe/HandoffQuiesceDxe.inf
 
   #
+  # Mali-G610 Phase 0A: power MFG1..12 and set a fixed 610 MHz core clock,
+  # then log GPU_ID/SHADER_PRESENT/SHADER_READY without starting the MCU.
+  # Shared MT6895Pkg driver, opt-in on yuechu only for now.
+  #
+  MT6895Pkg/Drivers/Mt6895GpuDxe/Mt6895GpuDxe.inf
+
+  #
   # USB host: non-discoverable XHCI registration + stock XHCI driver
   #
   MdeModulePkg/Bus/Pci/NonDiscoverablePciDeviceDxe/NonDiscoverablePciDeviceDxe.inf

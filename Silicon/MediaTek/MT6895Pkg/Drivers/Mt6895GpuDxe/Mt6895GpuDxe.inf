@@ -1,0 +1,38 @@
+#/** @file
+#
+#  MT6895 (Dimensity 8200) Mali-G610 MC6 Phase 0A probe.
+#  Shared MT6895Pkg driver; board packages opt in from their DSC/FDF.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+#**/
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = Mt6895GpuDxe
+  FILE_GUID                      = A7C4E3D2-5B61-4F8A-9C2D-1E6F7A8B9C0D
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 0.1
+  ENTRY_POINT                    = Mt6895GpuEntryPoint
+
+[Sources]
+  Mt6895GpuDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+
+[LibraryClasses]
+  DebugLib
+  IoLib
+  PrintLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+
+[Guids]
+  gEfiEventReadyToBootGuid
+
+[Protocols]
+  gEfiSimpleFileSystemProtocolGuid
+
+[Depex]
+  gEfiCpuArchProtocolGuid
