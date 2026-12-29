@@ -14,7 +14,7 @@ Community Project Mu (EDK2) UEFI firmware ports for **MediaTek Dimensity / Helio
 | Redmi | Note 12T Pro | `pearl` | MT6895 (Dimensity 8200-Ultra) | ✅ | 🚧 | Dual-pipe display, ACPI/GICR/GTDT/FADT aligned |
 | Redmi | K50 | `rubens` | MT6895 (Dimensity 8100) | ✅ | ✅ | 2K 60Hz GCE OLED (true-color OVL), 3-cluster DVFS, UFS 3.1 HPB LUN 2, ST FingerTip S 5-point touch, USB 2.0 HS/FS/LS OTG (U-disk, keyboard/mouse & hotplug), Battery, Buttons (1 core under GZ) |
 | Redmi | K70 Ultra | `rothko` | MT6989 (Dimensity 9300) | ✅ | ✅ | Windows boots with 8-core SMP under both GZ (EL1 parking protocol + `HalpPowerPsciCpuOn` errata patch) and noGZ (HYP disabled). GT9916 touch driver and WinPE diagnostics added |
-| Redmi | Pad | `yunluo` | MT6789 (Helio G99) | ✅ | ✅ | 2000×1200 display lit; 8-core SMP working under GZ (EL1 parking protocol + `HalpPowerPsciCpuOn` errata patch); UFS working |
+| Redmi | Pad | `yunluo` | MT6789 (Helio G99) | ✅ | ✅ | Boots into full Windows 11 desktop; 2000×1200 display lit; 8-core SMP under GZ (EL1 parking protocol + `HalpPowerPsciCpuOn` errata patch); UFS, UEFI USB MSD (VolDown) & ramoops log working; ACPI nodes added for CPU `_LPI`/DVFSRC, LVTS thermal, Mali-G57 GPU, MUSB20 USB, buttons & BQ25890/MT6366 battery (OS drivers WIP) |
 
 Want to add your MediaTek device? See the [Porting Guide](#how-to-port-a-new-mediatek-device) below and open a Pull Request!
 
