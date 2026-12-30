@@ -14,7 +14,7 @@
 | Redmi | Note 12T Pro | `pearl` | MT6895（天玑 8200-Ultra） | ✅ | 🚧 | 双路显示、ACPI/GICR/GTDT/FADT 已对齐 |
 | Redmi | K50 | `rubens` | MT6895（天玑 8100） | ✅ | ✅ | 2K 60Hz GCE OLED 真彩显示、3 簇 DVFS、UFS 3.1 HPB LUN 2、ST FingerTip S 5 点触控、USB 2.0 高/全/低速 OTG（U 盘/键鼠与热插拔）、电池、实体按键（保留 GZ 时单核） |
 | Redmi | K70 Ultra | `rothko` | MT6989（天玑 9300） | ✅ | ✅ | Windows 可启动：保留 GZ（EL1 停放协议 + `HalpPowerPsciCpuOn` 补丁）与 noGZ（关闭 HYP）下均已实现 8 核正常。已加入 GT9916 触控驱动与 WinPE 诊断 |
-| Redmi | Pad | `yunluo` | MT6789（Helio G99） | ✅ | ✅ | 已进入完整 Windows 11 桌面；2000×1200 屏幕点亮；保留 GZ（EL1 停放协议 + `HalpPowerPsciCpuOn` 补丁）下 8 核正常；UFS、UEFI USB MSD（音量下触发）与 ramoops 日志正常；已补齐 CPU `_LPI`/DVFSRC、LVTS 温控、Mali-G57 GPU、MUSB20 USB、按键及 BQ25890/MT6366 电池 ACPI 描述（对应系统驱动待适配） |
+| Redmi | Pad | `yunluo` | MT6789（Helio G99） | ✅ | ✅ | 已进入完整 Windows 11 桌面；2000×1200 屏幕点亮；保留 GZ（EL1 停放协议 + `HalpPowerPsciCpuOn` 补丁）下 8 核正常；UFS、UEFI USB MSD（音量下触发）与 ramoops 日志正常；已更新 `DSDT.asl` 补齐 Mali-G57 GPU/显示引擎/时钟/SPM/protect 窗口、DSI0 GSI 333、独立独占中断、PMIC 按键掩码、`I2C` IMPC/IMPW 时钟映射与 45 档 GPU OPP；`MediaTek-WOA-Drivers` 已加入 `yunluomali` `0.3.0.4`（桌面与 D3D11 回读可用，缺字与 60/90 Hz 排查中）及 `yunluo_keys`/`yunluo_power`/`yunluo_i2c` |
 
 欢迎适配更多联发科设备！请参考下方[新机型适配指南](#如何适配新的联发科设备)并提交 Pull Request。
 

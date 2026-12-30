@@ -43,6 +43,10 @@ DefinitionBlock ("", "DSDT", 2, "MTK   ", "MT6789 ", 0x00000005)
                 {
                     Register (SystemMemory, 0x00, 0x00, 0x0000000000000000, 0x00)
                 },
+                ResourceTemplate () // Usage counter (not implemented)
+                {
+                    Register (SystemMemory, 0x00, 0x00, 0x0000000000000000, 0x00)
+                },
                 "WFI"
             }
         })
@@ -187,6 +191,9 @@ DefinitionBlock ("", "DSDT", 2, "MTK   ", "MT6789 ", 0x00000005)
                         Package (2) { "pmic-wrapper-gsi", 284 },
                         Package (2) { "kpd-base", 0x10010000 },
                         Package (2) { "kpd-gsi", 138 },
+                        Package (2) { "pmic-topstatus-reg", 0x28 },
+                        Package (2) { "pmic-power-mask", 0x02 },
+                        Package (2) { "pmic-volup-mask", 0x08 },
                         Package (2) { "kpd-voldown-mem1-mask", 0x01 },
                         Package (2) { "kpd-debounce", 0x0400 },
                         Package (2) { "pmic-compatible", "mediatek,mt6366-keys" }
@@ -209,7 +216,10 @@ DefinitionBlock ("", "DSDT", 2, "MTK   ", "MT6789 ", 0x00000005)
                 Memory32Fixed (ReadWrite, 0x0011BC10, 0x00000120)  // performance-domain0 (A55)
                 Memory32Fixed (ReadWrite, 0x0011BD30, 0x00000120)  // performance-domain1 (A76)
                 Memory32Fixed (ReadWrite, 0x10012000, 0x00001000)  // DVFSRC
-                Memory32Fixed (ReadWrite, 0x10006000, 0x00001000)  // SPM / scpsys
+                // Exclude the two SPM windows owned by GPU0.
+                Memory32Fixed (ReadWrite, 0x10006000, 0x0000016C)
+                Memory32Fixed (ReadWrite, 0x10006174, 0x00000194)
+                Memory32Fixed (ReadWrite, 0x10006318, 0x00000CE8)
             })
             Method (_DSD, 0, NotSerialized)
             {
@@ -217,6 +227,7 @@ DefinitionBlock ("", "DSDT", 2, "MTK   ", "MT6789 ", 0x00000005)
                     ToUUID ("daffd814-6eba-4d8c-8a91-bc9bbf4aa301"),
                     Package () {
                         Package (2) { "compatible", "mediatek,cpufreq-hw" },
+                        Package (2) { "domain-count", 2 },
                         Package (2) { "a55-min-khz", 500000 },
                         Package (2) { "a55-max-khz", 2000000 },
                         Package (2) { "a76-min-khz", 725000 },
@@ -228,19 +239,47 @@ DefinitionBlock ("", "DSDT", 2, "MTK   ", "MT6789 ", 0x00000005)
 
         // Arm Mali-G57 MC2 (Valhall JM, MT6789 mali@13000000).
         // Exact FDT IRQs: GPU=SPI396(428), MMU=SPI397(429), JOB=SPI398(430),
-        // EVENT=SPI399(431), PWR=SPI400(432). 44 OPPs: 390 MHz (625 mV) - 1100 MHz (850 mV).
+        // EVENT=SPI399(431), PWR=SPI400(432). Live devfreq and signed-off table: 45 OPPs (0..44).
         Device (GPU0)
         {
             Name (_HID, "ARMG0057")
             Name (_UID, Zero)
             Name (_CCA, Zero)
             Name (_DDN, "Arm Mali-G57 MC2 (MT6789)")
+            Name (_DEP, Package () { \_SB.YBTN }) // PMIC wrapper / VGPU + VSRAM_GPU
             Name (_STA, 0x0F)
             Name (_CRS, ResourceTemplate ()
             {
                 Memory32Fixed (ReadWrite, 0x13000000, 0x00004000)  // mali@13000000
                 Memory32Fixed (ReadWrite, 0x13FBF000, 0x00001000)  // mfg_top_config
-                Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive) { 428, 429, 430, 431, 432 }
+                Memory32Fixed (ReadOnly,  0x1000616C, 0x00000008)  // SPM PWR_STATUS / 2ND
+                Memory32Fixed (ReadWrite, 0x10006308, 0x00000010)  // SPM MFG0..3_PWR_CON
+                Memory32Fixed (ReadWrite, 0x10000004, 0x00000004)  // CLK_CFG_UPDATE (W1, bit 18)
+                Memory32Fixed (ReadWrite, 0x10000050, 0x0000000C)  // CLK_CFG_4 / SET / CLR
+                Memory32Fixed (ReadOnly,  0x1000C340, 0x00000008)  // MAINPLL_CON0/1
+                Memory32Fixed (ReadOnly,  0x10001228, 0x00000004)  // TOPAXI_PROTECTSTA1
+                Memory32Fixed (ReadOnly,  0x10001258, 0x00000004)  // TOPAXI_PROTECTSTA1_1
+                Memory32Fixed (ReadOnly,  0x10001724, 0x00000004)  // TOPAXI_PROTECTSTA1_2
+                Memory32Fixed (ReadWrite, 0x100012A0, 0x00000010)  // PROTECTEN / PROTECTEN_1 SET, CLR
+                Memory32Fixed (ReadWrite, 0x10001714, 0x00000008)  // PROTECTEN_2 SET, CLR
+                // MT6789 display engine windows (OVL0 -> RDMA0 -> DSI0, GCE, M4U, SMI requesters).
+                Memory32Fixed (ReadWrite, 0x14000000, 0x00001000)  // dispsys_config (MMSYS)
+                Memory32Fixed (ReadWrite, 0x14003000, 0x00001000)  // smi_larb0
+                Memory32Fixed (ReadWrite, 0x14005000, 0x00001000)  // disp_ovl0
+                Memory32Fixed (ReadWrite, 0x14013000, 0x00001000)  // dsi0
+                Memory32Fixed (ReadWrite, 0x14016000, 0x00001000)  // disp_iommu (M4U)
+                Memory32Fixed (ReadWrite, 0x10228000, 0x00004000)  // gce
+                Memory32Fixed (ReadOnly,  0x14004000, 0x00001000)  // smi_larb1
+                Memory32Fixed (ReadOnly,  0x1F000000, 0x00001000)  // mdpsys_config
+                Memory32Fixed (ReadOnly,  0x1F002000, 0x00001000)  // smi_larb2
+                // Each interrupt is required, not a list of alternative GSIs.
+                Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive) { 428 }
+                Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive) { 429 }
+                Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive) { 430 }
+                Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive) { 431 }
+                Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive) { 432 }
+                // MT6789 DSI0 frame-done interrupt: GIC SPI 301 + 32 = GSI 333.
+                Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive) { 333 }
             })
             Method (_DSD, 0, NotSerialized)
             {
@@ -250,7 +289,7 @@ DefinitionBlock ("", "DSDT", 2, "MTK   ", "MT6789 ", 0x00000005)
                         Package (2) { "compatible", "arm,mali-valhall" },
                         Package (2) { "gpu-min-khz", 390000 },
                         Package (2) { "gpu-max-khz", 1100000 },
-                        Package (2) { "gpu-opp-count", 44 }
+                        Package (2) { "gpu-opp-count", 45 }
                     }
                 })
             }
@@ -314,8 +353,14 @@ DefinitionBlock ("", "DSDT", 2, "MTK   ", "MT6789 ", 0x00000005)
                 Memory32Fixed (ReadWrite, 0x10217400, 0x00000080)  // AP_DMA I2C5
                 Memory32Fixed (ReadWrite, 0x11E00000, 0x00001000)  // I2C0 (fusb303 @ 0x21, wusb3801 @ 0x60)
                 Memory32Fixed (ReadWrite, 0x10217080, 0x00000080)  // AP_DMA I2C0
+                // MT6789 clock providers: IMPC bit 1 (I2C5), IMPW bit 0 (I2C0).
+                Memory32Fixed (ReadWrite, 0x1101B000, 0x00001000)
+                Memory32Fixed (ReadWrite, 0x11E02000, 0x00001000)
+                Memory32Fixed (ReadOnly,  0x100000B0, 0x00000004)  // TOP_I2C_SEL
+                Memory32Fixed (ReadWrite, 0x10001080, 0x00000014)  // IFRAO_I2C_PSEUDO
                 // I2C5: SPI 149 (0x95) -> GSIV 181; I2C0: SPI 144 (0x90) -> GSIV 176
-                Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive) { 181, 176 }
+                Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive) { 181 }
+                Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive) { 176 }
             })
             Method (_DSD, 0, NotSerialized)
             {
