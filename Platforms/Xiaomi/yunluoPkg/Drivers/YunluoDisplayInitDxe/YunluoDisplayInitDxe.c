@@ -135,5 +135,6 @@ YunluoDisplayInitialize (
   UpdateOverlay (YUNLUO_OVL0_BASE, (UINT32)FrameBuffer.Address, FrameBuffer.Address + FrameBuffer.Length, Stride * 4, &Layout);
   UpdateOverlay (YUNLUO_OVL1_BASE, (UINT32)FrameBuffer.Address, FrameBuffer.Address + FrameBuffer.Length, Stride * 4, &Layout);
   DEBUG ((DEBUG_INFO, "YUNLUO: OVL address 0x%x pitch %u flip 0x%x\n", Layout.Address, Stride * 4, Layout.Flip));
+  DEBUG ((DEBUG_INFO, "YUNLUO: Booting Windows on Arm on virtual display - rain.buyaowole-woaphone-4k\n"));
   return EFI_SUCCESS;
 }
