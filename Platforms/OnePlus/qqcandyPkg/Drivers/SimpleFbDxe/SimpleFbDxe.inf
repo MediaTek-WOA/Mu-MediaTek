@@ -1,0 +1,57 @@
+# SimpleFbDxe.inf: qqcandy MT6895Z video-mode LK framebuffer handoff.
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = SimpleFbDxe
+  FILE_GUID                      = 00FF34AB-B2C3-4C02-BD52-35AFEB862ED0
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = SimpleFbDxeInitialize
+
+[Sources.common]
+  SimpleFbDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  ArmPkg/ArmPkg.dec
+  MT6895Pkg/MT6895Pkg.dec
+
+[LibraryClasses]
+  BaseLib
+  ReportStatusCodeLib
+  UefiLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+  BaseMemoryLib
+  DebugLib
+  IoLib
+  PcdLib
+  FrameBufferBltLib
+  CacheMaintenanceLib
+
+[Protocols]
+  gEfiGraphicsOutputProtocolGuid ## PRODUCES
+  gEfiCpuArchProtocolGuid
+
+[FixedPcd]
+  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferAddress
+  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferWidth
+  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferHeight
+  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferLayers
+  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferVisibleWidth
+  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferPixelFormat
+  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferOvl0Base
+  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferOvl0_2LBase
+
+[Guids]
+  gEfiMdeModulePkgTokenSpaceGuid
+
+[Pcd]
+  gEfiMdeModulePkgTokenSpaceGuid.PcdVideoHorizontalResolution
+  gEfiMdeModulePkgTokenSpaceGuid.PcdVideoVerticalResolution
+
+[Depex]
+  gEfiCpuArchProtocolGuid
+

@@ -1,0 +1,27 @@
+## @file
+# Platform boot options for the OnePlus Ace Racing Edition (qqcandy).
+#
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = PlatformBootOptionsLib
+  FILE_GUID                      = DD458679-8EF3-4DD8-9890-62A474DE1AAA
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = PlatformBootOptionsLib
+
+[Sources]
+  PlatformBootOptionsLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  ShellPkg/ShellPkg.dec
+  SiliciumPkg/SiliciumPkg.dec
+
+[Guids]
+  gUefiShellFileGuid
+
+[LibraryClasses]
+  MemoryAllocationLib

@@ -1,0 +1,146 @@
+/*
+ * qqcandy (OnePlus Ace Racing Edition, PGZ110 / OP5911, MT6895Z) memory map
+ * for Mu-Silicium.
+ *
+ * The DDR layout is derived from the running device's /proc/iomem and the
+ * live reserved-memory device tree: every range Linux reports as reserved
+ * (mblock reservations, TEE/GZ, BL31, modem, CONNSYS EMI, WLAN DMA pool,
+ * LK framebuffer, ramoops, ...) is reserved here as well, and the remaining
+ * System RAM gaps become DXE heap / conventional memory.
+ *
+ * Named regions looked up by the Silicium framework:
+ *   "DXE Heap"          - first match is the HOB/UEFI memory area (Sec.c)
+ *   "Display Reserved"  - LK framebuffer (Sec.c clear, SimpleFbDxe)
+ *   "WatchDog Timer"    - MTK watchdog
+ *   "Display OVL*"      - MT6895 dual-pipe display overlay blocks
+ *   "GIC Distributor" / "GIC Redistributors" - HandoffQuiesceDxe
+ *   "CPU DVFS"          - Mt6895CpuLib
+ */
+#include <Library/MemoryMapLib.h>
+
+STATIC
+EFI_MEMORY_REGION_DESCRIPTOR
+gMemoryDescriptor[] = {
+  // Name, Address, Length, HobOption, ResourceType, ResourceAttribute, MemoryType, ArmAttribute
+
+  // DDR Regions (total 12 GiB: 0x40000000 - 0x33FFFFFFF)
+  {"UEFI DDR Low", 0x040000000, 0x000c00000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"UEFI Stack", 0x040c00000, 0x000040000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
+  {"CPU Vectors", 0x040c40000, 0x000010000, AddMem, SYS_MEM, SYS_MEM_CAP, BsCode, WRITE_BACK},
+  {"DXE Heap", 0x040c50000, 0x001930000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res 0x042580000", 0x042580000, 0x000310000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DXE Heap", 0x042890000, 0x0053f0000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res 0x047c80000", 0x047c80000, 0x000089000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x047d09000", 0x047d09000, 0x0002f6000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res 0x047fff000", 0x047fff000, 0x000001000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x048000000", 0x048000000, 0x000080000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res log/pstore", 0x048080000, 0x000100000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_THROUGH_XN},
+  {"DDR 0x048180000", 0x048180000, 0x000080000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res BL31", 0x048200000, 0x000200000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x048400000", 0x048400000, 0x000001000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res crypto", 0x048401000, 0x000001000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x048402000", 0x048402000, 0x007bfe000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"UEFI FD", 0x050000000, 0x000700000, AddMem, SYS_MEM, SYS_MEM_CAP, BsCode, WRITE_BACK},
+  {"Res aee_lk", 0x050700000, 0x000800000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x050f00000", 0x050f00000, 0x016000000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res 0x066f00000", 0x066f00000, 0x0026a4000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x0695a4000", 0x0695a4000, 0x006a5c000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res TEE", 0x070000000, 0x005a00000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x075a00000", 0x075a00000, 0x004200000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res 0x079c00000", 0x079c00000, 0x001730000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x07b330000", 0x07b330000, 0x0002c0000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res 0x07b5f0000", 0x07b5f0000, 0x003051000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x07e641000", 0x07e641000, 0x0000bf000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res 0x07e700000", 0x07e700000, 0x001700000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x07fe00000", 0x07fe00000, 0x00003b000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res 0x07fe3b000", 0x07fe3b000, 0x0002c5000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x080100000", 0x080100000, 0x006f00000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res 0x087000000", 0x087000000, 0x000201000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x087201000", 0x087201000, 0x000dff000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res ap_md_c_smem", 0x088000000, 0x005060000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x08d060000", 0x08d060000, 0x000fa0000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res ap_md_nc", 0x08e000000, 0x000120000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x08e120000", 0x08e120000, 0x0003e0000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  // mblock-48-consys_emi_reserved: 8 MiB CONNSYS EMI window (live qqcandy DTS)
+  {"Res consys_emi", 0x08e500000, 0x000800000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x08ed00000", 0x08ed00000, 0x000090000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res apu 0x8ed90000", 0x08ed90000, 0x000a10000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x08f7a0000", 0x08f7a0000, 0x000160000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res apu 0x8f900000", 0x08f900000, 0x000700000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x090000000", 0x090000000, 0x00f7ff000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res 0x09f7ff000", 0x09f7ff000, 0x000800000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x09ffff000", 0x09ffff000, 0x01b001000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  // mblock-49-wifi-reserve-memory_dma: 20 MiB WLAN DMA pool (live qqcandy DTS)
+  {"Res wifi dma", 0x0bb000000, 0x001400000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x0bc400000", 0x0bc400000, 0x000f00000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res 0x0bd300000", 0x0bd300000, 0x002a00000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x0bfd00000", 0x0bfd00000, 0x0000e0000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res 0x0bfde0000", 0x0bfde0000, 0x000220000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x0c0000000", 0x0c0000000, 0x010000000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res md 0xd0000000", 0x0d0000000, 0x0024b0000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x0d24b0000", 0x0d24b0000, 0x000b50000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res md 0xd3000000", 0x0d3000000, 0x000230000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x0d3230000", 0x0d3230000, 0x000dd0000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res md 0xd4000000", 0x0d4000000, 0x008da0000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x0dcda0000", 0x0dcda0000, 0x010860000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res md 0xed600000", 0x0ed600000, 0x000a00000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x0ee000000", 0x0ee000000, 0x00a000000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res adsp shared", 0x0f8000000, 0x000a50000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x0f8a50000", 0x0f8a50000, 0x0035b0000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res 0x0fc000000", 0x0fc000000, 0x001280000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x0fd280000", 0x0fd280000, 0x000f2e000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res 0x0fe1ae000", 0x0fe1ae000, 0x000001000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  // mblock-14-framebuffer: LK scanout base 0xfe1af000, 1088x2412x32bpp x3 layers
+  // (0xfe1af000..0xffffefff).
+  {"Display Reserved", 0x0fe1af000, 0x001e50000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_THROUGH_XN},
+  {"DDR 0x0fffff000", 0x0fffff000, 0x0bffff000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res 0x1bfffe000", 0x1bfffe000, 0x000002000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x1c0000000", 0x1c0000000, 0x169f78000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  // Reserved regions reported by /proc/iomem at the top of the 12 GiB DRAM
+  // window (kernel CMA / page tables / bootloader carrier).
+  {"Res 0x329f78000", 0x329f78000, 0x00e288000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"DDR 0x338200000", 0x338200000, 0x000065000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
+  {"Res 0x338265000", 0x338265000, 0x007d9b000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+
+  // Register Regions
+  {"CPU DVFS", 0x000011B000, 0x00002000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"GIC Distributor", 0x000C000000, 0x000040000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"GIC Redistributors", 0x000C040000, 0x000200000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"Top Ck Gen", 0x0010000000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"Infra Cfg AO", 0x0010001000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"Pinctrl", 0x0010005000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"AP Mixed", 0x001000C000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"EMI", 0x0010219000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  // MT6895 LVTS MMIO regions used by the ACPI ThermalZones.
+  {"LVTS AP", 0x0010315000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"LVTS MCU", 0x0010316000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"WatchDog Timer", 0x001C007000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  // Dual-pipe OVL blocks: left OVL0 0x14002000 / OVL1_2L 0x14004000,
+  // right OVL1 0x14402000 / OVL3_2L 0x14404000 (aliases ovl0/ovl4, ovl1/ovl6).
+  {"Display OVL", 0x0014002000, 0x00002000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"Display OVL1_2L", 0x0014004000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"Display OVL1", 0x0014402000, 0x00002000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"Display OVL3_2L", 0x0014404000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"UFS Host", 0x00112B0000, 0x00020000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"USB XHCI", 0x0011200000, 0x00010000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"PERICFG AO", 0x0011036000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"SPI2", 0x0011012000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"I2C5", 0x0011280000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"I2C6", 0x0011281000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"I2C7", 0x0011D04000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"U2 PHY", 0x0011E40000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  // Mali-G610 GPU block referenced by the DSDT GPU0 device.
+  {"GPU", 0x0013000000, 0x00480000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"Keypad", 0x001C00E000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"PMIF", 0x001C804000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"SPMIMST", 0x001C801000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+};
+
+VOID
+GetMemoryMap (
+  OUT EFI_MEMORY_REGION_DESCRIPTOR **MemoryDescriptor,
+  OUT UINT8                         *MemoryDescriptorCount)
+{
+  *MemoryDescriptor      = gMemoryDescriptor;
+  *MemoryDescriptorCount = ARRAY_SIZE (gMemoryDescriptor);
+}

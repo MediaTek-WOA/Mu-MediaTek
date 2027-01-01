@@ -1,0 +1,56 @@
+## @file
+#  qqcandy-local override of SiliciumPkg MsBootOptionsLib.
+#  Removes the Xiaomi pearl-only boot log dump (reads reserved 0x7F241000),
+#  the 256 MiB boot.wim timing read and the 15 s diagnostic stall.
+#
+#  Copyright (C) Microsoft Corporation. All rights reserved.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = MsBootOptionsLib
+  FILE_GUID                      = BABCD572-FD40-472D-933E-3D1E7B14F5EE
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = MsBootOptionsLib|DXE_DRIVER
+
+[Sources]
+  MsBootOptionsLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  PcBdsPkg/PcBdsPkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  ShellPkg/ShellPkg.dec
+  SiliciumPkg/SiliciumPkg.dec
+
+[LibraryClasses]
+  DebugLib
+  DevicePathLib
+  DxeServicesLib
+  UefiBootManagerLib
+  UefiBootServicesTableLib
+  PlatformBootOptionsLib
+  MemoryAllocationLib
+  PcdLib
+  UefiLib
+
+[Guids]
+  gMsBootPolicyFileGuid
+  gUefiShellFileGuid
+
+[Protocols]
+  gEfiLoadedImageProtocolGuid
+  gEfiFirmwareVolume2ProtocolGuid
+
+[FixedPcd]
+  gSiliciumPkgTokenSpaceGuid.PcdUefiShellBootFirst
+  gSiliciumPkgTokenSpaceGuid.PcdUfpLoaderFile
+  gSiliciumPkgTokenSpaceGuid.PcdMassStorageFile
+
+[Pcd]
+  gEfiMdeModulePkgTokenSpaceGuid.PcdBootManagerMenuFile
+
+[Depex]
+  TRUE

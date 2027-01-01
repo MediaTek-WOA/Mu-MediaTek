@@ -1,0 +1,12 @@
+/** @file
+  Processor Properties Topology Table (PPTT) wrapper for qqcandy (MT6895Z).
+
+  The shared MT6895 (Dimensity 8100 family) 4+3+1 topology lives in
+  MT6895Pkg/Include/Acpi/Mt6895Pptt.aslc.inc.
+
+  SPDX-License-Identifier: BSD-2-Clause-Patent
+**/
+
+#include <IndustryStandard/Acpi.h>
+#include "AcpiTables.h"
+#include <Acpi/Mt6895Pptt.aslc.inc>

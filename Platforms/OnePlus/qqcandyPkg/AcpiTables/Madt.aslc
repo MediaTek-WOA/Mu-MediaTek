@@ -1,0 +1,12 @@
+/** @file
+  Multiple APIC Description Table (MADT) wrapper for qqcandy (MT6895Z).
+
+  The shared MT6895 (Dimensity 8100 family) GICv3/CPU description lives in
+  MT6895Pkg/Include/Acpi/Mt6895Madt.aslc.inc.
+
+  SPDX-License-Identifier: BSD-2-Clause-Patent
+**/
+
+#include <IndustryStandard/Acpi.h>
+#include "AcpiTables.h"
+#include <Acpi/Mt6895Madt.aslc.inc>
