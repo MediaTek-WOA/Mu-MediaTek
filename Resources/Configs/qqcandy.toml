@@ -1,4 +1,11 @@
 #
+# Device Status
+#   model 0 = 12 GiB RAM (default), model 1 = 8 GiB RAM
+#
+[status]
+model_count = 2
+
+#
 # Boot Shim Configs
 #
 [boot_shim]

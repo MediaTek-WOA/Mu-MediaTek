@@ -29,10 +29,16 @@
 
 [PcdsFixedAtBuild]
   #
-  # DDR Memory: 12 GiB at 0x40000000 - 0x33FFFFFFF.
+  # DDR Memory.  QQCANDY_RAM_8G is supplied by DeviceBuild.py from the
+  # build_uefi.py model argument: -m 0 = 12 GiB, -m 1 = 8 GiB.
+  # The matching MemoryMapLib is selected in [LibraryClasses] below.
   #
   gArmTokenSpaceGuid.PcdSystemMemoryBase|0x40000000
+!if $(QQCANDY_RAM_8G) == TRUE
+  gArmTokenSpaceGuid.PcdSystemMemorySize|0x200000000
+!else
   gArmTokenSpaceGuid.PcdSystemMemorySize|0x300000000
+!endif
 
   #
   # CPU: all eight cores (4x Cortex-A55 + 3x Cortex-A78 + 1x Cortex-A78 big).
@@ -140,9 +146,14 @@
   SerialPortLib|qqcandyPkg/Library/FrameBufferSerialPortLib/FrameBufferSerialPortLib.inf
 !endif
   #
-  # Memory Libraries
+  # Memory Libraries: separate maps for the 12 GiB (-m 0) and 8 GiB (-m 1)
+  # RAM variants.
   #
+!if $(QQCANDY_RAM_8G) == TRUE
+  MemoryMapLib|qqcandyPkg/Library/MemoryMapLib8G/MemoryMapLib.inf
+!else
   MemoryMapLib|qqcandyPkg/Library/MemoryMapLib/MemoryMapLib.inf
+!endif
 
   #
   # Used by MtkUsbDxe to expose the XHCI as a non-discoverable PCI device.

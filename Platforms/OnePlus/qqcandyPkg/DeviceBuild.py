@@ -21,6 +21,23 @@ from edk2toolext.invocables.edk2_update import UpdateSettingsManager
 from edk2toolext.invocables.edk2_parse import ParseSettingsManager
 from edk2toollib.utility_functions import RunCmd
 
+#
+# build_uefi.py passes DEVICE_MODEL=<n> as a command line argument:
+#   0 = 12 GiB RAM variant (default), 1 = 8 GiB RAM variant.
+# Capture it before stuart rewrites sys.argv and forward it to the DSC as the
+# QQCANDY_RAM_8G build macro.
+#
+def _get_device_model ():
+    for arg in sys.argv[1:]:
+        if arg.startswith ("DEVICE_MODEL="):
+            try:
+                return int (arg.split ("=", 1)[1])
+            except ValueError:
+                pass
+    return 0
+
+QQCANDY_DEVICE_MODEL = _get_device_model ()
+
 # ####################################################################################### #
 #                                Common Configuration                                     #
 # ####################################################################################### #
@@ -161,6 +178,11 @@ class PlatformBuilder (UefiBuilder, BuildSettingsManager):
         self.env.SetValue ("BLD_*_FD_BASE", self.env.GetValue("FD_BASE"), "Default")
         self.env.SetValue ("BLD_*_FD_SIZE", self.env.GetValue("FD_SIZE"), "Default")
         self.env.SetValue ("BLD_*_FD_BLOCKS", self.env.GetValue("FD_BLOCKS"), "Default")
+        self.env.SetValue (
+            "BLD_*_QQCANDY_RAM_8G",
+            "TRUE" if QQCANDY_DEVICE_MODEL == 1 else "FALSE",
+            "Device model: 0 = 12 GiB, 1 = 8 GiB",
+        )
 
         return 0
 
