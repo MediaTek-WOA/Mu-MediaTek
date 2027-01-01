@@ -1,0 +1,27 @@
+/** @file
+  Shared MediaTek MT6895/MT6896 CPU helper library.
+
+  SPDX-License-Identifier: BSD-2-Clause-Patent
+**/
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = Mt6895CpuLib
+  FILE_GUID                      = 1ABB682E-3280-4A78-A827-4D2942C17A89
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = Mt6895CpuLib
+
+[Sources]
+  Mt6895CpuLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  SiliciumPkg/SiliciumPkg.dec
+  MT6895Pkg/MT6895Pkg.dec
+
+[LibraryClasses]
+  DebugLib
+  IoLib
+  MemoryMapHelperLib
+  UefiBootServicesTableLib

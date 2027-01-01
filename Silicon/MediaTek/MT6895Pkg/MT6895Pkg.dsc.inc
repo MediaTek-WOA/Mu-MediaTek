@@ -46,12 +46,18 @@
   gArmTokenSpaceGuid.PcdGicRedistributorsBase|0x0C040000
 
   #
-  # SMBIOS
+  # SMBIOS: MT6895 is the Dimensity 8100 (4+3+1 cores, 2.85 GHz big).
+  # MT6896Pkg overrides these for the Dimensity 8200 (3.10 GHz prime).
   #
-  gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorModel|"MediaTek (TM) Dimensity 8200 @ 3.10 GHz"
+  gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorModel|"MediaTek (TM) Dimensity 8100 @ 2.85 GHz"
   gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorPartNumber|"MT6895"
 
 [LibraryClasses]
+  #
+  # CPU common helpers (shared by MT6895 and MT6896)
+  #
+  Mt6895CpuLib|MT6895Pkg/Library/Mt6895CpuLib/Mt6895CpuLib.inf
+
   #
   # SEC Libraries
   #
