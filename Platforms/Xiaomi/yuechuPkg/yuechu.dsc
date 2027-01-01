@@ -54,6 +54,7 @@
   gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemRetailModel|"yuechu"
   gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemRetailSku|"Xiaomi_Civi_3_yuechu"
   gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemBoardModel|"Xiaomi Civi 3"
+  gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorModel|"MediaTek (TM) Dimensity 8200-Ultra @ 3.10 GHz"
 
   #
   # Simple Frame Buffer (LK scanout: 1088 px pitch, 2400 px, 32 bpp).
