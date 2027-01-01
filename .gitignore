@@ -7,5 +7,7 @@ bootpayload.bin
 BootShim.bin
 BootShim.elf
 
+WindowsDrivers/*/build/
+
 Mu-*.*
 *:Zone.Identifier
