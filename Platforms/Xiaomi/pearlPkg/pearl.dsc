@@ -35,6 +35,13 @@
   gArmTokenSpaceGuid.PcdSystemMemorySize|0x300000000
 
   #
+  # CPU: all eight cores (4x Cortex-A55 + 3x Cortex-A78 + 1x Cortex-A78 prime).
+  # Overrides the single-core value the shared MT6895Pkg include carries, so
+  # SMBIOS Type 4 matches MADT/DSDT/PPTT.
+  #
+  gArmPlatformTokenSpaceGuid.PcdCoreCount|8
+
+  #
   # UEFI Stack
   #
   gArmPlatformTokenSpaceGuid.PcdCPUCoresStackBase|0x40C00000
@@ -48,10 +55,16 @@
   gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemRetailModel|"pearl"
   gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemRetailSku|"Redmi_Note_12T_Pro_pearl"
   gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemBoardModel|"Redmi Note 12T Pro"
+  # Pearl is the Dimensity 8200-Ultra variant (stock ro.vendor.soc.model=MT6896);
+  # it is not the Dimensity 8100 rubens (K50).  Keep the MT6895 platform naming.
+  gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorModel|"MediaTek (TM) Dimensity 8200-Ultra @ 3.10 GHz"
+  gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorPartNumber|"MT6896"
 
   #
   # Simple Frame Buffer (LK scanout: 1088 px pitch, 2460 px, 32 bpp).
   # Width is the scan-buffer pitch, VisibleWidth the real 1080 px panel width.
+  # The live pearl plane base is /chosen/atag,videolfb fb_base=0xfe14f000
+  # inside mblock-12-framebuffer (0xfe14f000..0xfffff000, 0x1eb0000).
   #
   gMediaTekTokenSpaceGuid.PcdMipiFrameBufferAddress|0xfe14f000
   gMediaTekTokenSpaceGuid.PcdMipiFrameBufferWidth|1088
@@ -59,8 +72,11 @@
   gMediaTekTokenSpaceGuid.PcdMipiFrameBufferVisibleWidth|1080
   gMediaTekTokenSpaceGuid.PcdMipiFrameBufferLayers|3
   gMediaTekTokenSpaceGuid.PcdMipiFrameBufferPixelFormat|0   # BGR (Windows GOP requires PixelBlueGreenRedReserved8BitPerColor)
+  # Video-mode dual-pipe scanout: OVL0 @ 0x14002000 (logo) and OVL1_2L
+  # @ 0x14004000 (left 540-pixel scanout).  The right half OVL1/OVL3_2L
+  # (0x14402000/0x14404000) is selected by pearlPkg's SimpleFbDxe.
   gMediaTekTokenSpaceGuid.PcdMipiFrameBufferOvl0Base|0x14002000
-  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferOvl0_2LBase|0x14003000
+  gMediaTekTokenSpaceGuid.PcdMipiFrameBufferOvl0_2LBase|0x14004000
 
   #
   # Framebuffer console layout (SiliciumPkg FrameBufferSerialPortLib).
@@ -145,9 +161,11 @@
 [Components]
 !if $(USE_CUSTOM_DISPLAY_DRIVER) == 1
   #
-  # Custom display: MT6895 LK handoff takeover (OVL fixup)
+  # Custom display: MT6895 LK handoff takeover (OVL fixup) for pearl's
+  # 1080x2460 video-mode dual-pipe LCD.  Local copy corrects the right-half
+  # OVL3_2L base to 0x14404000 without touching shared MT6895Pkg.
   #
-  MT6895Pkg/Drivers/SimpleFbDxe/SimpleFbDxe.inf
+  pearlPkg/Drivers/SimpleFbDxe/SimpleFbDxe.inf
 !endif
 
   #
@@ -158,9 +176,18 @@
   #
   # Mask every GIC source and disarm the EL1 architected timers just before
   # ExitBootServices, so Windows inherits a CPU with nothing armed
-  # (port of yunluoPkg/Drivers/HandoffQuiesceDxe).
+  # (port of yunluoPkg/Drivers/HandoffQuiesceDxe).  Also applies the generic
+  # MT6895 CPU DVFS boost and pearl's own USB 2.0 HS PHY tuning before EBS.
   #
   pearlPkg/Drivers/HandoffQuiesceDxe/HandoffQuiesceDxe.inf
+
+  #
+  # Mali-G610 Phase 0A: power MFG1..12 and set a fixed 610 MHz core clock,
+  # then log GPU_ID/SHADER_PRESENT/SHADER_READY without starting the MCU.
+  # Shared MT6895Pkg driver, hardware-verified on yuechu and the same
+  # MT6895/MT6368 rails on pearl.
+  #
+  MT6895Pkg/Drivers/Mt6895GpuDxe/Mt6895GpuDxe.inf
 
   #
   # USB host: non-discoverable XHCI registration + stock XHCI driver

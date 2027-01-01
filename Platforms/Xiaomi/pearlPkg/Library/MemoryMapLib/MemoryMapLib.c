@@ -68,6 +68,7 @@ gMemoryDescriptor[] = {
   {"DDR 0x8d201000",     0x008D201000, 0x00DFF000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,  WRITE_BACK},
   {"Res ap_md_nc_smem",  0x008E000000, 0x00120000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
   {"DDR 0x8e120000",     0x008E120000, 0x003E0000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,  WRITE_BACK},
+  // mblock-44-consys_emi_reserved: 8 MiB CONNSYS EMI window (pearl live DTS).
   {"Res consys_emi",     0x008E500000, 0x00800000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
   {"DDR 0x8ed00000",     0x008ED00000, 0x00090000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,  WRITE_BACK},
   {"Res apu 0x8ed90000", 0x008ED90000, 0x00270000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
@@ -79,6 +80,7 @@ gMemoryDescriptor[] = {
   {"Res 0x9f7ff000",     0x009F7FF000, 0x00801000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
   {"DDR 0xa0000000", 0x00A0000000, 0x017000000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
   {"Res 0xb7000000", 0x00B7000000, 0x006000000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  // mblock-45-wifi-reserve-memory_dma: 20 MiB WLAN DMA pool (pearl live DTS).
   {"Res wifi dma",       0x00BD000000, 0x01400000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
   {"Res 0xbe400000", 0x00BE400000, 0x000A00000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
   {"Res vcp",            0x00BEE00000, 0x00800000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
@@ -103,6 +105,7 @@ gMemoryDescriptor[] = {
   {"Res dfdmcu",         0x00FD000000, 0x00280000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
   {"DDR 0xfd280000", 0x00FD280000, 0x000ECE000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
   {"Res 0xfe14e000", 0x00FE14E000, 0x000001000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  // mblock-12-framebuffer: LK scanout base 0xfe14f000, 1088x2460x32bpp x3 layers.
   {"Display Reserved",   0x00FE14F000, 0x01EB0000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_THROUGH_XN},
   {"DDR 0xfffff000",     0x00FFFFF000, 0x0B0001000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK},
   {"Res ramoops",        0x01B0000000, 0x0000E0000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
@@ -122,14 +125,30 @@ gMemoryDescriptor[] = {
   {"Pinctrl",            0x0010005000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
   {"AP Mixed",           0x001000C000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
   {"EMI",                0x0010219000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
+  // MT6895 LVTS MMIO regions used by the ACPI ThermalZones (same SoC layout).
+  {"LVTS AP",             0x0010315000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
+  {"LVTS MCU",            0x0010316000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
   {"WatchDog Timer",     0x001C007000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
+  // Dual-pipe OVL blocks: left OVL0 0x14002000 / OVL1_2L 0x14004000,
+  // right OVL1 0x14402000 / OVL3_2L 0x14404000.
   {"Display OVL",        0x0014002000, 0x00002000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
+  {"Display OVL1_2L",    0x0014004000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
   {"Display OVL1",       0x0014402000, 0x00002000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
+  {"Display OVL3_2L",    0x0014404000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
   {"UFS Host",           0x00112B0000, 0x00020000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
   {"USB XHCI",           0x0011200000, 0x00010000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
   {"PERICFG AO",          0x0011036000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
+  {"SPI2",               0x0011012000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
   {"I2C5",               0x0011280000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
+  {"I2C6",               0x0011281000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
+  {"I2C7",               0x0011D04000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
   {"U2 PHY",             0x0011E40000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
+  // Mali-G610 GPU and MT6895 MFG power/clock blocks used by Mt6895GpuDxe.
+  {"GPU",                0x0013000000, 0x00480000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
+  {"MFG RPC",            0x0013F91000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
+  // MFGPLL @ 0x13FA0000 and MFGSCPLL @ 0x13FA0C00 share the same 4 KiB page.
+  {"MFG PLL/SCPLL",      0x0013FA0000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
+  {"MFG TOP",            0x0013FBF000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
   {"Keypad",             0x001C00E000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
   {"PMIF",               0x001C804000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
   {"SPMIMST",            0x001C801000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},

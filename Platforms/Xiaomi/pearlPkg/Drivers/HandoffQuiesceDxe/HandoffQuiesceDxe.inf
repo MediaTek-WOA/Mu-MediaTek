@@ -12,6 +12,7 @@
 [Packages]
   MdePkg/MdePkg.dec
   SiliciumPkg/SiliciumPkg.dec
+  MT6895Pkg/MT6895Pkg.dec
 
 [LibraryClasses]
   ArmLib
@@ -19,8 +20,15 @@
   IoLib
   MemoryAllocationLib
   MemoryMapHelperLib
+  PcdLib
   UefiBootServicesTableLib
   UefiDriverEntryPoint
+
+[FixedPcd]
+  gMediaTekTokenSpaceGuid.PcdPericfgAoBase
+  gMediaTekTokenSpaceGuid.PcdIppcBase
+  gMediaTekTokenSpaceGuid.PcdXhciBase
+  gMediaTekTokenSpaceGuid.PcdU2PhyBase
 
 [Protocols]
   gEfiSimpleFileSystemProtocolGuid

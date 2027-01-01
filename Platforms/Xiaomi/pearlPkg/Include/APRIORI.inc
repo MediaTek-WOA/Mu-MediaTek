@@ -35,7 +35,7 @@ APRIORI DXE {
   INF MdeModulePkg/Universal/BdsDxe/BdsDxe.inf
 
 !if $(USE_CUSTOM_DISPLAY_DRIVER) == 1
-  INF MT6895Pkg/Drivers/SimpleFbDxe/SimpleFbDxe.inf
+  INF pearlPkg/Drivers/SimpleFbDxe/SimpleFbDxe.inf
 !else
   INF SiliciumPkg/Drivers/SimpleFbDxe/SimpleFbDxe.inf
 !endif
