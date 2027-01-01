@@ -11,3 +11,5 @@ WindowsDrivers/*/build/
 
 Mu-*.*
 *:Zone.Identifier
+
+.workbuddy/
