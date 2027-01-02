@@ -8,14 +8,17 @@
 #include <Uefi.h>
 #include <Guid/EventGroup.h>
 #include <Library/ArmLib.h>
+#include <Library/BaseLib.h>
 #include <Library/DebugLib.h>
 #include <Library/IoLib.h>
 #include <Library/MemoryAllocationLib.h>
 #include <Library/MemoryMapHelperLib.h>
 #include <Library/Mt6895CpuLib.h>
 #include <Library/PcdLib.h>
+#include <Library/PrintLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiDriverEntryPoint.h>
+#include <Library/UefiLib.h>
 #include <Protocol/SimpleFileSystem.h>
 #include <Protocol/DevicePath.h>
 
@@ -270,6 +273,261 @@ QuiesceOnBeforeExitBootServices (
   QuiesceGic ();
 }
 
+// ---------------------------------------------------------------------------
+// Bring-up diagnostic: at ReadyToBoot write the EMI registers, the RAM size
+// the shared RamManagerLib would decode from them, and the full UEFI memory
+// map into \qq_memmap.txt on the ESP, so the handoff state can be inspected
+// offline after the OS crashes.
+// ---------------------------------------------------------------------------
+#define EMI_BASE_ADDR  0x10219000U
+#define EMI_CONA       0x00U
+#define EMI_CONH       0x38U
+
+typedef struct {
+  UINT8  Channel;
+  UINT8  Rank;
+  UINT8  ColShift;
+  UINT8  RowShift;
+  UINT8  RowExtShift;
+  UINT8  SizeShift;
+  UINT8  SizeMask;
+  UINT8  EnableBit;
+} QQCANDY_EMI_RANK;
+
+STATIC CONST QQCANDY_EMI_RANK  mEmiRanks[] = {
+  { 0, 0,  4, 12, 24, 16, 0xF,  0 },
+  { 0, 1,  6, 14, 25, 20, 0xF, 17 },
+  { 1, 0, 20, 28,  4, 24, 0xF,  0 },
+  { 1, 1, 22, 30,  5, 28, 0xF, 16 },
+};
+
+STATIC
+VOID
+QqcandyDumpLine (
+  IN EFI_FILE_PROTOCOL  *File,
+  IN CONST CHAR8        *Line
+  )
+{
+  UINTN  Size;
+
+  Size = AsciiStrLen (Line);
+  File->Write (File, &Size, (VOID *)Line);
+}
+
+STATIC
+VOID
+QqcandyDumpMemMap (
+  IN EFI_FILE_PROTOCOL  *File
+  )
+{
+  EFI_STATUS             Status;
+  EFI_MEMORY_DESCRIPTOR  *Map;
+  EFI_MEMORY_DESCRIPTOR  *Entry;
+  UINTN                  MapSize;
+  UINTN                  MapKey;
+  UINTN                  DescSize;
+  UINTN                  Count;
+  UINT32                 ConA;
+  UINT32                 ConH;
+  UINT32                 Channels;
+  BOOLEAN                DataWidth32;
+  UINT64                 Total;
+  CHAR8                  Line[160];
+
+  ConA        = MmioRead32 (EMI_BASE_ADDR + EMI_CONA);
+  ConH        = MmioRead32 (EMI_BASE_ADDR + EMI_CONH);
+  Channels    = 1U << ((ConA >> 8) & 0x3U);
+  DataWidth32 = (ConA & 2U) != 0;
+  Total       = 0;
+  for (UINTN Index = 0; Index < ARRAY_SIZE (mEmiRanks); Index++) {
+    CONST QQCANDY_EMI_RANK  *Info = &mEmiRanks[Index];
+    UINT64                  RankSize;
+    UINT32                  Nibble;
+    UINT32                  ColBit;
+    UINT32                  RowBit;
+
+    if (Info->Channel >= Channels) {
+      continue;
+    }
+
+    if ((Info->EnableBit != 0) && ((ConA & (1U << Info->EnableBit)) == 0)) {
+      continue;
+    }
+
+    Nibble = (ConH >> Info->SizeShift) & Info->SizeMask;
+    if (Nibble != 0) {
+      RankSize = (UINT64)Nibble * 0x10000000ULL; // 256 MiB
+    } else {
+      ColBit  = ((ConA >> Info->ColShift) & 0x3U) + 9U;
+      RowBit  = ((UINT32)(((ConA >> Info->RowExtShift) & 0x1U) << 2) +
+                 ((ConA >> Info->RowShift) & 0x3U)) + 13U;
+      RankSize = (1ULL << (RowBit + ColBit)) * (DataWidth32 ? 32ULL : 16ULL);
+    }
+
+    if (Channels >= 4) {
+      RankSize *= 2;
+    }
+
+    Total += RankSize;
+  }
+
+  AsciiSPrint (
+    Line,
+    sizeof (Line),
+    "EMI_CONA=0x%08x EMI_CONH=0x%08x channels=%u rammanager_total=0x%lx\r\n",
+    ConA,
+    ConH,
+    Channels,
+    (UINTN)Total
+    );
+  QqcandyDumpLine (File, Line);
+  DEBUG ((
+    DEBUG_ERROR,
+    "QQDUMP: EMI_CONA=0x%08x EMI_CONH=0x%08x ch=%u rammanager_total=0x%lx\n",
+    ConA,
+    ConH,
+    Channels,
+    (UINTN)Total
+    ));
+
+  MapSize = 0;
+  DescSize = 0;
+  Status = gBS->GetMemoryMap (&MapSize, NULL, &MapKey, &DescSize, NULL);
+  if (Status != EFI_BUFFER_TOO_SMALL) {
+    return;
+  }
+
+  MapSize += 0x1000;
+  Map = AllocatePool (MapSize);
+  if (Map == NULL) {
+    return;
+  }
+
+  Status = gBS->GetMemoryMap (&MapSize, Map, &MapKey, &DescSize, NULL);
+  if (EFI_ERROR (Status)) {
+    FreePool (Map);
+    return;
+  }
+
+  Count = MapSize / DescSize;
+  AsciiSPrint (Line, sizeof (Line), "MEMMAP count=%lu descsz=%lu\r\n", (UINTN)Count, (UINTN)DescSize);
+  QqcandyDumpLine (File, Line);
+
+  {
+    UINTN  Above12G = 0;
+    UINTN  MaxEnd   = 0;
+
+    for (Entry = Map; Entry < (EFI_MEMORY_DESCRIPTOR *)((UINT8 *)Map + MapSize);
+         Entry = NEXT_MEMORY_DESCRIPTOR (Entry, DescSize))
+    {
+      UINTN  End = (UINTN)(Entry->PhysicalStart + LShiftU64 (Entry->NumberOfPages, EFI_PAGE_SHIFT));
+
+      if (Entry->PhysicalStart >= 0x340000000UL) {
+        Above12G++;
+      }
+      if (End > MaxEnd) {
+        MaxEnd = End;
+      }
+
+      AsciiSPrint (
+        Line,
+        sizeof (Line),
+        "mem %016lx-%016lx type=%02lx attr=%016lx\r\n",
+        (UINTN)Entry->PhysicalStart,
+        End,
+        (UINTN)Entry->Type,
+        (UINTN)Entry->Attribute
+        );
+      QqcandyDumpLine (File, Line);
+    }
+
+    DEBUG ((
+      DEBUG_ERROR,
+      "QQDUMP: entries=%lu max_end=0x%lx above_12G=%lu\n",
+      (UINTN)Count,
+      MaxEnd,
+      Above12G
+      ));
+  }
+
+  FreePool (Map);
+}
+
+STATIC
+VOID
+EFIAPI
+QqcandyDumpOnReadyToBoot (
+  IN EFI_EVENT  Event,
+  IN VOID       *Context
+  )
+{
+  EFI_STATUS              Status;
+  EFI_HANDLE              *Handles;
+  UINTN                   HandleCount;
+  UINTN                   Index;
+  EFI_FILE_PROTOCOL       *Root;
+  EFI_FILE_PROTOCOL       *File;
+  EFI_SIMPLE_FILE_SYSTEM_PROTOCOL  *Fs;
+
+  if (Context != NULL) {
+    // Only dump once.
+    if (*(BOOLEAN *)Context) {
+      return;
+    }
+    *(BOOLEAN *)Context = TRUE;
+  }
+
+  Handles     = NULL;
+  HandleCount = 0;
+  Status = gBS->LocateHandleBuffer (
+                  ByProtocol,
+                  &gEfiSimpleFileSystemProtocolGuid,
+                  NULL,
+                  &HandleCount,
+                  &Handles
+                  );
+  if (EFI_ERROR (Status)) {
+    return;
+  }
+
+  for (Index = 0; Index < HandleCount; Index++) {
+    Fs = NULL;
+    if (EFI_ERROR (gBS->HandleProtocol (Handles[Index], &gEfiSimpleFileSystemProtocolGuid, (VOID **)&Fs))) {
+      continue;
+    }
+
+    Root = NULL;
+    if (EFI_ERROR (Fs->OpenVolume (Fs, &Root))) {
+      continue;
+    }
+
+    File = NULL;
+    Status = Root->Open (
+                     Root,
+                     &File,
+                     L"\\qq_memmap.txt",
+                     EFI_FILE_MODE_CREATE | EFI_FILE_MODE_READ | EFI_FILE_MODE_WRITE,
+                     0
+                     );
+    if (EFI_ERROR (Status)) {
+      Root->Close (Root);
+      continue;
+    }
+
+    QqcandyDumpLine (File, "QQCANDY handoff dump (ReadyToBoot)\r\n");
+    QqcandyDumpMemMap (File);
+    QqcandyDumpLine (File, "END\r\n");
+
+    File->Close (File);
+    Root->Close (Root);
+    break;
+  }
+
+  FreePool (Handles);
+}
+
+STATIC BOOLEAN mDumpDone = FALSE;
+
 EFI_STATUS
 EFIAPI
 HandoffQuiesceEntryPoint (
@@ -295,6 +553,19 @@ HandoffQuiesceEntryPoint (
                   );
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "QUIESCE: event registration %r\n", Status));
+  }
+
+  Event  = NULL;
+  Status = gBS->CreateEventEx (
+                  EVT_NOTIFY_SIGNAL,
+                  TPL_CALLBACK,
+                  QqcandyDumpOnReadyToBoot,
+                  &mDumpDone,
+                  &gEfiEventReadyToBootGuid,
+                  &Event
+                  );
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "QUIESCE: dump event registration %r\n", Status));
   }
 
   return Status;

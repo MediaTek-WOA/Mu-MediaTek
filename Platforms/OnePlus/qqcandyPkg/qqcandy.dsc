@@ -156,6 +156,15 @@
 !endif
 
   #
+  # qqcandy-local override of the shared MediaTekPkg RamManagerLib: report
+  # PcdSystemMemorySize instead of decoding the EMI registers.  The shared
+  # 2-channel/2-rank EMI decode over-counts on the MT6895Z 4-channel layout
+  # and made RamManagerDxe publish conventional memory beyond the end of
+  # DRAM (Windows Phase 0 bugcheck 0x2B PANIC_STACK_SWITCH).
+  #
+  RamManagerLib|qqcandyPkg/Library/RamManagerLib/RamManagerLib.inf
+
+  #
   # Used by MtkUsbDxe to expose the XHCI as a non-discoverable PCI device.
   #
   NonDiscoverableDeviceRegistrationLib|MdeModulePkg/Library/NonDiscoverableDeviceRegistrationLib/NonDiscoverableDeviceRegistrationLib.inf
@@ -170,6 +179,10 @@
   # on the MT6363 PMIC over SPMI.
   #
   KeypadDeviceLib|qqcandyPkg/Library/KeypadDeviceLib/KeypadDeviceLib.inf
+  #
+  # Shared MediaTek ErrataPatchesLib (clean HalpPowerPsciCpuOn GZ/EL1 patch,
+  # without the bring-up diagnostic shellcode probe).
+  #
   ErrataPatchesLib|MediaTekPkg/Library/MediaTekErrataPatchesLib/MediaTekErrataPatchesLib.inf
 
   #

@@ -1,0 +1,32 @@
+## @file
+#  qqcandy-local RamManagerLib: report PcdSystemMemorySize instead of decoding
+#  the EMI registers, so RamManagerDxe never extends conventional memory past
+#  the end of the DRAM described by qqcandy's MemoryMapLib.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = RamManagerLib
+  FILE_GUID                      = 27478DFF-CB86-4D76-98CC-FD83991036C9
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = RamManagerLib|DXE_DRIVER
+
+[Sources]
+  RamManager.c
+
+[LibraryClasses]
+  DebugLib
+  MemoryAllocationLib
+  PcdLib
+
+[Packages]
+  ArmPkg/ArmPkg.dec
+  MdePkg/MdePkg.dec
+  SiliciumPkg/SiliciumPkg.dec
+
+[FixedPcd]
+  gArmTokenSpaceGuid.PcdSystemMemoryBase
+  gArmTokenSpaceGuid.PcdSystemMemorySize

@@ -248,13 +248,21 @@ GetFrameBufferMemory (
 // after a warm reset, which is the only way to read the firmware log when
 // the panel stays black.
 //
+// The on-memory layout must match the Linux persistent_ram buffer
+// (fs/pstore/ram_core.c): a 12-byte header { u32 sig; u32 start; u32 size; }
+// followed immediately by data[].  ramoops registers the console and pmsg
+// zones with zone sig 0, which persistent_ram_post_init XORs with
+// PERSISTENT_RAM_SIG, so the header sig is 0x43474244 ("DBGC").
+//   start = ring write pointer (0..capacity)
+//   size  = valid byte count (0..capacity)
+// persistent_ram_save_old() linearises the log as data[start..size) followed
+// by data[0..start), so appending is a standard ring-buffer write.
+//
 #define RAMOOPS_BUFFER_SIG      0x43474244U  // PERSISTENT_RAM_SIG ("DBGC")
-#define RAMOOPS_LOG_OFFSET      0x11000U
 #define RAMOOPS_CONSOLE_ADDRESS 0x004811F000ULL
 #define RAMOOPS_CONSOLE_SIZE    0x00040000U
 #define RAMOOPS_PMSG_ADDRESS    0x0048160000ULL
 #define RAMOOPS_PMSG_SIZE       0x00010000U
-#define RAMOOPS_PMSG_OFFSET     0x00001000U
 
 typedef struct {
   UINT32  Sig;
@@ -267,30 +275,35 @@ VOID
 PersistentRamAppend (
   IN EFI_PHYSICAL_ADDRESS Zone,
   IN UINT32               ZoneSize,
-  IN UINT32               LogOffset,
   IN CONST UINT8          *Buffer,
   IN UINTN                NumberOfBytes
   )
 {
   volatile RAMOOPS_BUFFER *Ram;
-  volatile UINT8          *Data;
+  UINT8                   *Data;
   UINTN                    Capacity;
-  UINTN                    OldSize;
-  UINTN                    Keep;
-  BOOLEAN                  Compacted;
+  UINTN                    Start;
+  UINTN                    Size;
+  UINTN                    First;
 
   Ram      = (volatile RAMOOPS_BUFFER *)(UINTN)Zone;
-  Capacity = ZoneSize - sizeof (RAMOOPS_BUFFER) - LogOffset;
-  Data     = (volatile UINT8 *)(Ram + 1) + LogOffset;
+  Capacity = ZoneSize - sizeof (RAMOOPS_BUFFER);
+  Data     = (UINT8 *)(Ram + 1);
 
-  // Restart the log on each firmware run ("Project " banner) so a reboot
-  // straight back into UEFI does not append to the previous run.
-  if ((Ram->Sig != RAMOOPS_BUFFER_SIG) || (Ram->Start != LogOffset) ||
-      (Ram->Size > LogOffset + Capacity) ||
+  // Start a fresh log on every firmware run ("Project " banner) and reject
+  // anything that does not look like our own ring buffer.
+  if ((Ram->Sig != RAMOOPS_BUFFER_SIG) || (Ram->Size > Capacity) ||
+      (Ram->Start > Capacity) || (Ram->Start > Ram->Size) ||
       (NumberOfBytes >= 8 && CompareMem (Buffer, "Project ", 8) == 0)) {
-    Ram->Start = LogOffset;
-    Ram->Size  = LogOffset;
-    Ram->Sig   = RAMOOPS_BUFFER_SIG;
+    Ram->Sig   = 0;
+    Ram->Start = 0;
+    Ram->Size  = 0;
+    WriteBackInvalidateDataCacheRange ((VOID *)Ram, sizeof (RAMOOPS_BUFFER));
+    Start = 0;
+    Size  = 0;
+  } else {
+    Start = Ram->Start;
+    Size  = Ram->Size;
   }
 
   if (NumberOfBytes > Capacity) {
@@ -298,24 +311,35 @@ PersistentRamAppend (
     NumberOfBytes  = Capacity;
   }
 
-  OldSize   = Ram->Size - LogOffset;
-  Compacted = (OldSize + NumberOfBytes > Capacity);
-
-  if (Compacted) {
-    Keep    = Capacity / 2;
-    CopyMem ((VOID *)Data, (VOID *)(Data + OldSize - Keep), Keep);
-    OldSize = Keep;
+  if (NumberOfBytes == 0) {
+    return;
   }
 
-  CopyMem ((VOID *)(Data + OldSize), Buffer, NumberOfBytes);
-  Ram->Size = (UINT32)(LogOffset + OldSize + NumberOfBytes);
+  // Ring write at the current write pointer, wrapping back to data[0].
+  First = Capacity - Start;
+  if (First > NumberOfBytes) {
+    First = NumberOfBytes;
+  }
 
-  // Keep DRAM current: the kernel maps this zone uncached.
+  CopyMem ((VOID *)(Data + Start), (VOID *)Buffer, First);
+  WriteBackInvalidateDataCacheRange ((VOID *)(Data + Start), First);
+  if (NumberOfBytes > First) {
+    CopyMem ((VOID *)Data, (VOID *)(Buffer + First), NumberOfBytes - First);
+    WriteBackInvalidateDataCacheRange ((VOID *)Data, NumberOfBytes - First);
+  }
+
+  Size += NumberOfBytes;
+  if (Size > Capacity) {
+    Size = Capacity;
+  }
+
+  Start = (Start + NumberOfBytes) % Capacity;
+
+  // Publish the header last so a reader never sees a size past the data.
+  Ram->Size  = (UINT32)Size;
+  Ram->Start = (UINT32)Start;
+  Ram->Sig   = RAMOOPS_BUFFER_SIG;
   WriteBackInvalidateDataCacheRange ((VOID *)Ram, sizeof (RAMOOPS_BUFFER));
-  WriteBackInvalidateDataCacheRange (
-    (VOID *)(Compacted ? Data : Data + OldSize),
-    Compacted ? OldSize + NumberOfBytes : NumberOfBytes
-    );
 }
 
 STATIC
@@ -326,9 +350,9 @@ RamoopsWrite (
   )
 {
   PersistentRamAppend (RAMOOPS_CONSOLE_ADDRESS, RAMOOPS_CONSOLE_SIZE,
-                       RAMOOPS_LOG_OFFSET, Buffer, NumberOfBytes);
+                       Buffer, NumberOfBytes);
   PersistentRamAppend (RAMOOPS_PMSG_ADDRESS, RAMOOPS_PMSG_SIZE,
-                       RAMOOPS_PMSG_OFFSET, Buffer, NumberOfBytes);
+                       Buffer, NumberOfBytes);
 }
 
 UINTN

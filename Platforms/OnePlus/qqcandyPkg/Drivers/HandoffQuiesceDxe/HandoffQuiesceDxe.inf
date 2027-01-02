@@ -16,14 +16,17 @@
 
 [LibraryClasses]
   ArmLib
+  BaseLib
   DebugLib
   IoLib
   MemoryAllocationLib
   MemoryMapHelperLib
   Mt6895CpuLib
   PcdLib
+  PrintLib
   UefiBootServicesTableLib
   UefiDriverEntryPoint
+  UefiLib
 
 [FixedPcd]
   gMediaTekTokenSpaceGuid.PcdPericfgAoBase
@@ -36,6 +39,7 @@
 
 [Guids]
   gEfiEventBeforeExitBootServicesGuid
+  gEfiEventReadyToBootGuid
 
 [Depex]
   gEfiCpuArchProtocolGuid
