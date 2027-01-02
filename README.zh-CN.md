@@ -10,7 +10,8 @@
 
 | 品牌 | 机型 | 代号 | SoC | UEFI | Windows 启动 | 备注 |
 | :--- | :--- | :--- | :--- | :---: | :---: | :--- |
-| Xiaomi | Civi 3 | `yuechu` | MT6895（天玑 8200） | ✅ | ✅ | 8 核 SMP、显示、USB xHCI、电池（实时电量）、按键、UFS 3.1（已枚举 `SAMSUNG KLUEG8UHGC-B0E1` 256 GB）、触摸适配中 |
+| Xiaomi | Civi 3 | `yuechu` | MT6896（天玑 8200） | ✅ | ✅ | 8 核 SMP、60/90/120 Hz OLED + WDDM 2.4 Mali-G610（D3D11/OpenGL/Vulkan/GPU 温度）、UFS 3.1（661 MB/s）、USB xHCI、Wi-Fi、触控、电池（实时电量）、按键、CPU 调频 |
+| OnePlus / OPPO | 一加 Ace 竞速版 / OPPO K10 5G | `qqcandy` | MT6895Z（天玑 8100-Max） | ✅ | 🚧 | `qqcandy` 为一加 Ace 竞速版与 OPPO K10 5G 共用代号；保留 GZ 下 8 核 SMP，支持 12 GiB / 8 GiB 内存（`DEVICE_MODEL`），2 MiB 对齐 `MemoryMapLib` + 本地 `RamManagerLib`，显示、UFS 3.1（`mtkufs`）、USB xHCI 已打通；WinPE 无蓝屏正常启动，Win11 25H2 离线部署已推进至 `specialize` 尾段 / OOBE；已新增 `nvt36672c` 触控驱动 |
 | Redmi | Note 12T Pro | `pearl` | MT6895（天玑 8200-Ultra） | ✅ | 🚧 | 双路显示、ACPI/GICR/GTDT/FADT 已对齐 |
 | Redmi | K50 | `rubens` | MT6895（天玑 8100） | ✅ | ✅ | 2K 60Hz GCE OLED 真彩显示、3 簇 DVFS、UFS 3.1 HPB LUN 2、ST FingerTip S 5 点触控、USB 2.0 高/全/低速 OTG（U 盘/键鼠与热插拔）、电池、实体按键（保留 GZ 时单核） |
 | Redmi | K70 Ultra | `rothko` | MT6989（天玑 9300） | ✅ | ✅ | Windows 可启动：保留 GZ（EL1 停放协议 + `HalpPowerPsciCpuOn` 补丁）与 noGZ（关闭 HYP）下均已实现 8 核正常。已加入 GT9916 触控驱动与 WinPE 诊断 |

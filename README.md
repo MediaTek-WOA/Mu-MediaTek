@@ -10,7 +10,8 @@ Community Project Mu (EDK2) UEFI firmware ports for **MediaTek Dimensity / Helio
 
 | Brand | Device | Codename | SoC | UEFI | Windows Boot | Notes |
 | :--- | :--- | :--- | :--- | :---: | :---: | :--- |
-| Xiaomi | Civi 3 | `yuechu` | MT6895 (Dimensity 8200) | ✅ | ✅ | 8-core SMP, Display, USB xHCI, Battery (live %), Buttons, UFS 3.1 (`SAMSUNG KLUEG8UHGC-B0E1`, 256 GB enumerated), Touch WIP |
+| Xiaomi | Civi 3 | `yuechu` | MT6896 (Dimensity 8200) | ✅ | ✅ | 8-core SMP, 60/90/120 Hz OLED + WDDM 2.4 Mali-G610 (D3D11/OpenGL/Vulkan/GPU temp), UFS 3.1 (661 MB/s), USB xHCI, Wi-Fi, Touch, Battery (live %), Buttons, CPUFreq |
+| OnePlus / OPPO | Ace Racing Edition / K10 5G | `qqcandy` | MT6895Z (Dimensity 8100-Max) | ✅ | 🚧 | Shared codename for OnePlus Ace Racing Edition & OPPO K10 5G; 8-core SMP under GZ, 12 GiB / 8 GiB RAM (`DEVICE_MODEL`), 2 MiB-aligned `MemoryMapLib` + local `RamManagerLib`, Display, UFS 3.1 (`mtkufs`), USB xHCI; WinPE boots cleanly and Win11 25H2 offline deploy reaches late `specialize` / OOBE; `nvt36672c` touch driver added |
 | Redmi | Note 12T Pro | `pearl` | MT6895 (Dimensity 8200-Ultra) | ✅ | 🚧 | Dual-pipe display, ACPI/GICR/GTDT/FADT aligned |
 | Redmi | K50 | `rubens` | MT6895 (Dimensity 8100) | ✅ | ✅ | 2K 60Hz GCE OLED (true-color OVL), 3-cluster DVFS, UFS 3.1 HPB LUN 2, ST FingerTip S 5-point touch, USB 2.0 HS/FS/LS OTG (U-disk, keyboard/mouse & hotplug), Battery, Buttons (1 core under GZ) |
 | Redmi | K70 Ultra | `rothko` | MT6989 (Dimensity 9300) | ✅ | ✅ | Windows boots with 8-core SMP under both GZ (EL1 parking protocol + `HalpPowerPsciCpuOn` errata patch) and noGZ (HYP disabled). GT9916 touch driver and WinPE diagnostics added |
