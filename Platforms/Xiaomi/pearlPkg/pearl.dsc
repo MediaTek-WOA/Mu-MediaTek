@@ -55,8 +55,7 @@
   gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemRetailModel|"pearl"
   gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemRetailSku|"Redmi_Note_12T_Pro_pearl"
   gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemBoardModel|"Redmi Note 12T Pro"
-  # CPU part number (MT6896) comes from MT6896Pkg; override model to Dimensity 8200-Ultra.
-  gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorModel|"MediaTek (TM) Dimensity 8200-Ultra @ 3.10 GHz"
+  # CPU identity (MediaTek (TM) Dimensity 8200 @ 3.10 GHz / MT6896) comes from MT6896Pkg.
 
   #
   # Simple Frame Buffer (LK scanout: 1088 px pitch, 2460 px, 32 bpp).
