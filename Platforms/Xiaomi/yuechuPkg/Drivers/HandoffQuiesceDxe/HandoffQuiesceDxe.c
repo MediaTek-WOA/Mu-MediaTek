@@ -304,6 +304,22 @@ HandoffQuiesceEntryPoint (
 
   DEBUG ((DEBUG_ERROR, "QUIESCE: running on mpidr=0x%lx\n", ArmReadMpidr ()));
   Mt6895CpuBoostFreq ();
+  {
+    /* Pre-initialize the 4 KiB ACPI CPPC SystemMemory mailbox at 0x4817F000
+     * (3 domains x 64 B: DesiredPerf at +0x00, PerfLimited at +0x04,
+     *  RefCounter at +0x08, DeliveredCounter at +0x10). */
+    STATIC CONST UINT32  InitPerf[3] = { 200U, 300U, 310U };
+    volatile UINT32      *Mbox = (volatile UINT32 *)(UINTN)0x4817F000ULL;
+    UINTN                i;
+    for (i = 0; i < 64; i++) {
+      Mbox[i] = 0;
+    }
+    for (i = 0; i < 3; i++) {
+      Mbox[i * 16 + 0] = InitPerf[i];
+      Mbox[i * 16 + 2] = 1000U;
+      Mbox[i * 16 + 4] = 1000U;
+    }
+  }
   YuechuUsbHostFixup ();
   EnableTouchPower ();
 

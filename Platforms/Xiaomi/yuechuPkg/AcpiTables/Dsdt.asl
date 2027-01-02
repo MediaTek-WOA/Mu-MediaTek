@@ -12,6 +12,33 @@ DefinitionBlock ("Dsdt.aml", "DSDT", 2, "YUECHU", "YUECHUMT", 1)
 {
   Scope (\_SB_)
   {
+    // Platform-Wide OSPM Capabilities (_OSC) so Windows FxPPM enables
+    // ACPI 6.3 CPPC v3 (_CPC, bits 5 & 6) and _LPI (bit 9).
+    Method (_OSC, 4, NotSerialized)
+    {
+      CreateDWordField (Arg3, 0, STS0)
+      CreateDWordField (Arg3, 4, CAP0)
+      If (LEqual (Arg0, ToUUID ("0811B06E-4A27-44F9-8D60-3CBBC22E7B48")))
+      {
+        If (LEqual (Arg1, One))
+        {
+          And (CAP0, 0x0000027F, CAP0)
+        }
+        Else
+        {
+          Or (STS0, 0x08, STS0)
+        }
+      }
+      Else
+      {
+        Or (STS0, 0x04, STS0)
+      }
+      Return (Arg3)
+    }
+
+    // Enable ACPI CPPC v3 (_CPC + _PSD) via reserved 4 KiB SystemMemory mailbox
+    // at 0x4817F000 (end of UEFI Log reserved region), bridged by mtkcpufreq.sys.
+#define MT6896_CPPC_ENABLE  1
     // Shared MT6896/MT6895 CPU devices + _LPI package.
 #include <Acpi/Mt6896Cpu.asl>
 
