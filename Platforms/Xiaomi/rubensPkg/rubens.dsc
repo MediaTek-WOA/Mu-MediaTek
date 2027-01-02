@@ -49,7 +49,6 @@
   #
   # SMBIOS
   #
-  gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorModel|"MediaTek (TM) Dimensity 8100 @ 2.85 GHz"
   gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemManufacturer|"Xiaomi"
   gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemModel|"Redmi K50"
   gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemRetailModel|"rubens"

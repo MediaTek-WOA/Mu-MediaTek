@@ -20,6 +20,7 @@
   IoLib
   MemoryAllocationLib
   MemoryMapHelperLib
+  Mt6895CpuLib
   PcdLib
   UefiBootServicesTableLib
   UefiDriverEntryPoint

@@ -12,6 +12,7 @@
 [Packages]
   MdePkg/MdePkg.dec
   SiliciumPkg/SiliciumPkg.dec
+  MT6895Pkg/MT6895Pkg.dec
 
 [LibraryClasses]
   ArmLib
@@ -19,6 +20,7 @@
   IoLib
   MemoryAllocationLib
   MemoryMapHelperLib
+  Mt6895CpuLib
   UefiBootServicesTableLib
   UefiDriverEntryPoint
 

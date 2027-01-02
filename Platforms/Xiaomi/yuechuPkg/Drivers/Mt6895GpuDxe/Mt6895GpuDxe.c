@@ -1,9 +1,9 @@
 /** @file
-  MT6895 (Dimensity 8200) Mali-G610 MC6 Phase 0A probe.
+  Xiaomi Civi 3 (yuechu) MT6895 (Dimensity 8200) Mali-G610 MC6 Phase 0A probe.
 
-  Chip-level MT6895 driver shared by all MT6895 boards.  Board packages opt in
-  from their own DSC/FDF (currently yuechuPkg only) so other platforms are not
-  affected until the probe is validated on hardware.
+  Yuechu-specific board power sequence: MT6368 VBUCK2 (VSTACK), AOC/MFG
+  handoff and the 610/538 MHz clock point.  Lives in yuechuPkg because of
+  the board PMIC/rail details; other platforms do not include it.
 
   Power on the MT6895 GPU power domains (MFG1..MFG12) and set a safe fixed
   clock (610 MHz core / 538 MHz stack), then read and log GPU_ID,

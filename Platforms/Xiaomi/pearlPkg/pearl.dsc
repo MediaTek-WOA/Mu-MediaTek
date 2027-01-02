@@ -25,7 +25,7 @@
   FLASH_DEFINITION               = pearlPkg/pearl.fdf
   USE_CUSTOM_DISPLAY_DRIVER      = 1
 
-!include MT6895Pkg/MT6895Pkg.dsc.inc
+!include MT6896Pkg/MT6896Pkg.dsc.inc
 
 [PcdsFixedAtBuild]
   #
@@ -55,10 +55,8 @@
   gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemRetailModel|"pearl"
   gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemRetailSku|"Redmi_Note_12T_Pro_pearl"
   gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemBoardModel|"Redmi Note 12T Pro"
-  # Pearl is the Dimensity 8200-Ultra variant (stock ro.vendor.soc.model=MT6896);
-  # it is not the Dimensity 8100 rubens (K50).  Keep the MT6895 platform naming.
+  # CPU part number (MT6896) comes from MT6896Pkg; override model to Dimensity 8200-Ultra.
   gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorModel|"MediaTek (TM) Dimensity 8200-Ultra @ 3.10 GHz"
-  gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorPartNumber|"MT6896"
 
   #
   # Simple Frame Buffer (LK scanout: 1088 px pitch, 2460 px, 32 bpp).
@@ -180,14 +178,6 @@
   # MT6895 CPU DVFS boost and pearl's own USB 2.0 HS PHY tuning before EBS.
   #
   pearlPkg/Drivers/HandoffQuiesceDxe/HandoffQuiesceDxe.inf
-
-  #
-  # Mali-G610 Phase 0A: power MFG1..12 and set a fixed 610 MHz core clock,
-  # then log GPU_ID/SHADER_PRESENT/SHADER_READY without starting the MCU.
-  # Shared MT6895Pkg driver, hardware-verified on yuechu and the same
-  # MT6895/MT6368 rails on pearl.
-  #
-  MT6895Pkg/Drivers/Mt6895GpuDxe/Mt6895GpuDxe.inf
 
   #
   # USB host: non-discoverable XHCI registration + stock XHCI driver

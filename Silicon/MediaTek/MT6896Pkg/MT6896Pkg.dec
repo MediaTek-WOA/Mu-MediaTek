@@ -1,0 +1,19 @@
+##
+# MT6896Pkg - MediaTek MT6896 (Dimensity 8200)
+#
+# Shared SoC package for platforms with the MT6896 / Dimensity 8200 part
+# (pearl = Redmi Note 12T Pro, yuechu = Xiaomi Civi 3).  The platform family
+# drivers and PCDs live in MT6895Pkg; this package layers the MT6896 CPU
+# topology/ACPI description and defaults on top of them.
+#
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  DEC_SPECIFICATION              = 0x00010005
+  PACKAGE_NAME                   = MT6896Pkg
+  PACKAGE_GUID                   = 352240EE-F3FE-46E4-A458-F422BE7C9B57
+  PACKAGE_VERSION                = 0.1
+
+[Includes]
+  Include

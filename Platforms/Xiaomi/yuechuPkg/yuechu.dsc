@@ -25,7 +25,7 @@
   FLASH_DEFINITION               = yuechuPkg/yuechu.fdf
   USE_CUSTOM_DISPLAY_DRIVER      = 1
 
-!include MT6895Pkg/MT6895Pkg.dsc.inc
+!include MT6896Pkg/MT6896Pkg.dsc.inc
 
 [PcdsFixedAtBuild]
   #
@@ -192,7 +192,7 @@
   # then log GPU_ID/SHADER_PRESENT/SHADER_READY without starting the MCU.
   # Shared MT6895Pkg driver, opt-in on yuechu only for now.
   #
-  MT6895Pkg/Drivers/Mt6895GpuDxe/Mt6895GpuDxe.inf
+  yuechuPkg/Drivers/Mt6895GpuDxe/Mt6895GpuDxe.inf
 
   #
   # USB host: non-discoverable XHCI registration + stock XHCI driver

@@ -75,7 +75,7 @@ READ_LOCK_STATUS   = TRUE
   INF RuleOverride = ACPITABLE yuechuPkg/AcpiTables/AcpiTables.inf
 
   # Mali-G610 Phase 0A power/clock probe (does not start the CSF MCU).
-  INF MT6895Pkg/Drivers/Mt6895GpuDxe/Mt6895GpuDxe.inf
+  INF yuechuPkg/Drivers/Mt6895GpuDxe/Mt6895GpuDxe.inf
 
   # UEFI Shell for UFS/FAT and Windows PE diagnostics.
   INF ShellPkg/Application/Shell/Shell.inf
